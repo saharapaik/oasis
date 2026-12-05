@@ -16,12 +16,12 @@ import { OG_BASE, BIZ, OFFICE_PLANS, OFFICE_MIN_PRICE, SITE_URL } from "@/lib/si
  * 경쟁 비교표·업종 가능 여부·서류 체크리스트·블로그 연결을 추가해 체류시간과 전환을 함께 노린다.
  */
 export const metadata: Metadata = {
-  title: `파주 운정 비상주사무실 | 사업자등록 주소 월 ${OFFICE_MIN_PRICE}부터 OASIS`,
-  description: `파주 운정신도시 비상주사무실. 사업자등록·법인설립 가능한 사업장 주소를 월 ${OFFICE_MIN_PRICE}부터. 임대차계약서 당일 발급, 세무서 실사 응대, 반려 시 전액 환불, 보증금·위약금 없음. 과밀억제권역 밖이라 법인 등록면허세 중과 없음. 경기도 파주시 미래로 369-27.`,
+  title: `파주 운정 비상주사무실 임대 | 사업자등록 주소 월 ${OFFICE_MIN_PRICE}부터 OASIS`,
+  description: `파주 운정신도시 비상주사무실 임대. 사업자등록·법인설립 가능한 사업장 주소를 월 ${OFFICE_MIN_PRICE}부터. 임대차계약서 당일 발급, 세무서 실사 응대, 반려 시 전액 환불, 보증금·위약금 없음. 과밀억제권역 밖이라 법인 등록면허세 중과 없음. 경기도 파주시 미래로 369-27.`,
   alternates: { canonical: "/virtual-office" },
   openGraph: {
     ...OG_BASE,
-    title: `파주 운정 비상주사무실 OASIS — 사업자등록 주소 월 ${OFFICE_MIN_PRICE}부터`,
+    title: `파주 운정 비상주사무실 임대 OASIS — 사업자등록 주소 월 ${OFFICE_MIN_PRICE}부터`,
     description:
       "임대차계약서 당일 발급, 세무서 실사 응대, 반려 시 전액 환불. 일산·고양 창업자도 파주 주소로 등록면허세를 아낍니다.",
     url: SITE_URL + "/virtual-office",
