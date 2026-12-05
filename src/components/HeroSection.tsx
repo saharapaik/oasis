@@ -36,9 +36,14 @@ export default function HeroSection() {
             한 건물에서 이용하세요.
           </p>
 
-          <p className="text-base text-white/70 mb-12">
+          <p className="text-base text-white/70 mb-8">
             경기도 파주시 미래로 369-27 201호 · 24시간 연중무휴 · 주차 지원
           </p>
+
+          <div className="inline-flex flex-wrap items-center gap-2 mb-12 bg-white/10 border border-white/20 backdrop-blur-sm px-5 py-2.5 rounded-full">
+            <span className="text-[#E8B4A4] font-bold">스터디카페 28일권 79,000원</span>
+            <span className="text-white/70 text-sm">· 하루 2,821원 · 운정 최저가 수준</span>
+          </div>
 
           <div className="flex flex-col sm:flex-row gap-4 mb-16">
             <a

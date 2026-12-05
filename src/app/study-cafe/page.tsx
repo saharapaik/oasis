@@ -31,6 +31,10 @@ const faq = [
     a: "시간제는 1시간 1,000원부터 시작하며 12시간 8,500원입니다. 기간제는 1일 9,000원, 7일 45,000원이고 가장 인기 있는 28일권이 79,000원입니다.",
   },
   {
+    q: "28일권 79,000원, 정말 이득인가요?",
+    a: "하루로 나누면 2,821원입니다. 1일권(9,000원)과 비교하면 9일째부터 28일권이 더 저렴해지고, 나머지 19일은 추가 비용 없이 쓸 수 있습니다. 운정 인근 평균(약 130,000원)과 비교해도 약 39% 저렴한 가격입니다.",
+  },
+  {
     q: "음료가 무료로 제공되나요?",
     a: "무료 음료는 제공하지 않습니다. 대신 정수기를 자유롭게 이용할 수 있고 휴게 공간이 마련되어 있습니다.",
   },
@@ -165,9 +169,32 @@ export default function StudyCafePage() {
           <h2 className="text-3xl md:text-4xl font-bold text-[#5D4E37] mb-4">
             파주 운정 스터디카페 이용요금
           </h2>
-          <p className="text-lg text-[#6B5D52] mb-12">
+          <p className="text-lg text-[#6B5D52] mb-8">
             결제 단위가 짧은 시간제와, 하루 이상 길게 쓰는 기간제 두 가지로 운영합니다.
           </p>
+
+          <div className="mb-12 bg-white rounded-2xl p-6 border border-[#E8E3D9] warm-shadow flex flex-wrap items-center gap-x-8 gap-y-3">
+            <div>
+              <div className="text-3xl font-bold text-[#8B6F47]">하루 2,821원</div>
+              <p className="text-sm text-[#6B5D52]">28일권 79,000원을 날짜로 나눈 값</p>
+            </div>
+            <div className="h-10 w-px bg-[#E8E3D9] hidden sm:block" />
+            <div>
+              <div className="text-3xl font-bold text-[#8B6F47]">9일이면 본전</div>
+              <p className="text-sm text-[#6B5D52]">1일권(9,000원)과 비교한 정확한 손익분기</p>
+            </div>
+            <div className="h-10 w-px bg-[#E8E3D9] hidden sm:block" />
+            <div>
+              <div className="text-3xl font-bold text-[#8B6F47]">운정 최저가 수준</div>
+              <p className="text-sm text-[#6B5D52]">인근 평균 대비 약 39% 저렴</p>
+            </div>
+            <Link
+              href="/blog/study-cafe-28day-pass-value"
+              className="ml-auto text-[#8B6F47] font-semibold underline underline-offset-4 hover:text-[#5D4E37] text-sm"
+            >
+              계산 과정 자세히 보기
+            </Link>
+          </div>
 
           <div className="grid md:grid-cols-2 gap-8">
             <div className="bg-white rounded-2xl p-6 border border-[#E8E3D9] warm-shadow">

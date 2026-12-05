@@ -15,11 +15,16 @@ export default function StudyCafeSection() {
               파주 운정 스터디카페<br />
               24시간 연중무휴
             </h2>
-            <p className="text-xl text-[#6B5D52] mb-12 leading-relaxed max-w-xl">
+            <p className="text-xl text-[#6B5D52] mb-6 leading-relaxed max-w-xl">
               운정신도시 미래로에서 24시간 이용할 수 있는 스터디카페입니다.
               시간제 1시간 1,000원부터, 기간제 28일권 79,000원으로
               수험 준비 일정에 맞춰 고를 수 있습니다.
             </p>
+
+            <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 mb-12 bg-[#F5F1E8] border border-[#E8E3D9] px-5 py-3 rounded-full text-sm">
+              <span className="font-bold text-[#8B6F47]">28일권 하루 2,821원</span>
+              <span className="text-[#6B5D52]">· 9일이면 본전, 운정 최저가 수준</span>
+            </div>
 
             {/* Features Grid */}
             <div className="grid grid-cols-2 gap-x-12 gap-y-8 mb-12">
