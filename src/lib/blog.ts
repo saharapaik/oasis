@@ -32,6 +32,9 @@ import { videoInterviewRoom } from "@/content/blog/unjeong-video-interview-room"
 import { shareholderMeetingRoom } from "@/content/blog/corporate-shareholder-meeting-room-paju";
 import { regularGroupMeetingSpace } from "@/content/blog/unjeong-regular-group-meeting-space";
 import { studyCafe28DayValue } from "@/content/blog/study-cafe-28day-pass-value";
+import { virtualOfficePriceCompare } from "@/content/blog/virtual-office-price-compare-2026";
+import { individualVsCorporate } from "@/content/blog/individual-vs-corporate-business";
+import { virtualOfficeVsRealLease } from "@/content/blog/virtual-office-vs-real-lease-cost";
 
 export const CATEGORIES = [
   { key: "virtual-office", label: "비상주사무실", color: "#7A9D7C" },
@@ -88,6 +91,9 @@ export const POSTS: Post[] = [
   shareholderMeetingRoom,
   regularGroupMeetingSpace,
   studyCafe28DayValue,
+  virtualOfficePriceCompare,
+  individualVsCorporate,
+  virtualOfficeVsRealLease,
 ].sort((a, b) => b.date.localeCompare(a.date));
 
 export function getPost(slug: string) {
