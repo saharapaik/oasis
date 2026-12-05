@@ -240,6 +240,9 @@ npm run gsc -- 7     # 최근 7일
   사이트맵 제출은 403. 자동화하려면 GSC → 설정 → 사용자 및 권한에서 **소유자**로 올려야 함.
 - 서비스 계정이 접근 가능한 속성: `oasis-study.vercel.app`, `ssumly.com`, `numsmith.com`
 - 다른 속성 조회: `npm run gsc -- 28 --site <속성>`
+- **전환 CTA 클릭이 GA4 이벤트(`cta_click`, 파라미터 `cta_type`/`location`)로 잡힌다** (2026-12-05,
+  `TrackedLink` 컴포넌트 + `markdown.tsx`). 전화·카카오톡·네이버예약·네이버리뷰·구글폼 전부 포함. GA4 속성
+  권한이 없어 아직 조회는 못 함 — 권한 받으면 "클릭·노출"이 아니라 실제 문의 전환으로 성과를 볼 수 있다.
 - **`seo-metrics-log.csv`(저장소 루트)에 플랫폼별 유입 지표를 누적 기록한다.** 열: date, platform(google/naver/vercel),
   scope(site/page/keyword), target, clicks, impressions, ctr_pct, avg_position, period_days, note.
   `npm run gsc -- 30 --log`로 구글(site+page)은 자동 기록된다. 네이버 서치어드바이저·Vercel Analytics는
