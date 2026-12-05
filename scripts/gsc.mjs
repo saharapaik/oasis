@@ -5,6 +5,9 @@
  *   node scripts/gsc.mjs 7            최근 7일
  *   node scripts/gsc.mjs 28 --top 30  검색어·페이지를 30개까지
  *   node scripts/gsc.mjs --json       원본 수치를 JSON 으로
+ *   node scripts/gsc.mjs 30 --log     site+page 행을 seo-metrics-log.csv 에 누적 기록
+ *                                     (네이버 서치어드바이저·Vercel Analytics 는 화면 전용이라 자동화 불가 —
+ *                                      그 숫자는 대화로 알려주면 같은 CSV 에 수동으로 추가한다)
  *
  * .env 에 다음이 필요합니다 (.gitignore 에 있으므로 커밋되지 않습니다):
  *   GSC_SERVICE_ACCOUNT_KEY=C:/path/to/key.json   서비스 계정 JSON 키 파일 경로
@@ -47,6 +50,7 @@ const days = Math.max(1, Math.min(480, Number(args.find((a) => /^\d+$/.test(a)) 
 const topArg = args.indexOf('--top');
 const top = Math.max(1, Math.min(100, (topArg >= 0 && Number(args[topArg + 1])) || 15));
 const asJson = args.includes('--json');
+const doLog = args.includes('--log');
 
 const keyPath = readEnv('GSC_SERVICE_ACCOUNT_KEY') || readEnv('GOOGLE_APPLICATION_CREDENTIALS');
 /** --site 로 다른 속성도 본다 (같은 서비스 계정을 그 속성에 사용자로 추가해 두면 된다). --sites 는 접근 가능한 속성 목록. */
@@ -256,3 +260,20 @@ else
   }
 
 console.log('\n노출이 늘어도 평균순위가 10 밖이면 클릭은 거의 안 붙습니다. 순위 8~20 구간 검색어가 제목·설명을 손볼 1순위입니다.\n');
+
+/**
+ * seo-metrics-log.csv 에 이번 조회 결과를 누적 기록한다 (플랫폼별 누적 추이 비교용).
+ * 네이버·Vercel Analytics 는 API 가 없어 여기서 자동 기록이 안 되고, 화면에서 본 숫자를 그대로 전달하면
+ * 같은 형식으로 수동 추가한다 — 열 구성을 반드시 맞춰야 나중에 플랫폼 간 비교가 된다.
+ */
+if (doLog) {
+  const csvPath = 'seo-metrics-log.csv';
+  const esc = (v) => (v === undefined || v === null ? '' : String(v));
+  const row = (platform, scope, target, r) =>
+    [iso(endDate), platform, scope, esc(target), r.clicks, r.impressions, ctrOf(r).toFixed(2), r.position ? r.position.toFixed(1) : '', days, ''].join(',');
+  const lines = [row('google', 'site', 'site', c)];
+  for (const r of byPage.rows ?? []) lines.push(row('google', 'page', r.keys[0].replace(/^https?:\/\/[^/]+/, '') || '/', r));
+  if (!fs.existsSync(csvPath)) fs.writeFileSync(csvPath, 'date,platform,scope,target,clicks,impressions,ctr_pct,avg_position,period_days,note\n');
+  fs.appendFileSync(csvPath, lines.join('\n') + '\n');
+  console.log(`■ ${csvPath} 에 ${lines.length}행 기록했습니다 (site 1 + page ${lines.length - 1}).\n`);
+}

@@ -240,6 +240,11 @@ npm run gsc -- 7     # 최근 7일
   사이트맵 제출은 403. 자동화하려면 GSC → 설정 → 사용자 및 권한에서 **소유자**로 올려야 함.
 - 서비스 계정이 접근 가능한 속성: `oasis-study.vercel.app`, `ssumly.com`, `numsmith.com`
 - 다른 속성 조회: `npm run gsc -- 28 --site <속성>`
+- **`seo-metrics-log.csv`(저장소 루트)에 플랫폼별 유입 지표를 누적 기록한다.** 열: date, platform(google/naver/vercel),
+  scope(site/page/keyword), target, clicks, impressions, ctr_pct, avg_position, period_days, note.
+  `npm run gsc -- 30 --log`로 구글(site+page)은 자동 기록된다. 네이버 서치어드바이저·Vercel Analytics는
+  API가 없어 화면 캡처를 붙여넣으면 그때 같은 형식으로 수동 추가한다. 개선 조치(제목 수정 등) 전후 비교가
+  목적이므로, note 열에 "무엇을 바꿨는지"를 적어 둔다(예: 2026-12-05 `/virtual-office` title에 "임대" 추가).
 
 ## 📊 2026-11-16 — 블로그 배포 4일 후 점검
 
