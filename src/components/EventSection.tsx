@@ -8,7 +8,7 @@ import { BIZ } from "@/lib/site";
  */
 const steps = [
   { n: "1", title: "OASIS 이용 후 영수증 받기", body: "키오스크 결제 영수증이면 됩니다. 사진으로 찍어 두세요." },
-  { n: "2", title: "네이버 지도에서 영수증 리뷰 작성", body: "네이버 지도 앱 → OASIS 스터디카페 검색 → 리뷰 → 영수증 인증 후 작성." },
+  { n: "2", title: "네이버 지도 ‘방문자 리뷰’ 탭에서 작성", body: "블로그 리뷰가 아니라 방문자 리뷰 탭에서 영수증 인증까지 마쳐야 합니다. 아래 버튼을 쓰면 바로 그 화면으로 이동해요." },
   { n: "3", title: "카카오톡 채널로 리뷰 캡처 전송", body: "친구추가 후 작성한 리뷰 화면 캡처를 보내주세요." },
   { n: "4", title: "2시간 무료 이용권 받기", body: "확인 즉시 카카오톡으로 쿠폰 링크를 보내드립니다." },
 ];
@@ -44,8 +44,8 @@ export default function EventSection() {
                 2시간 무료
               </h3>
               <p className="mb-8 leading-relaxed text-[#6B5D52]">
-                구글이 아니라 <strong>네이버 지도 영수증 리뷰</strong>만 인정됩니다. 네이버 지도 앱에서
-                OASIS를 검색해 영수증을 인증하고 리뷰를 쓴 뒤, 카카오톡으로 캡처를 보내주시면 됩니다.
+                구글이나 블로그 리뷰가 아니라 <strong>네이버 지도 ‘방문자 리뷰’ 탭의 영수증 인증 리뷰</strong>만
+                인정됩니다. 아래 버튼으로 바로 그 화면에 들어가 작성한 뒤, 카카오톡으로 캡처를 보내주시면 됩니다.
               </p>
 
               <ol className="mb-8 space-y-4">
@@ -64,12 +64,12 @@ export default function EventSection() {
 
               <div className="flex flex-col gap-3 sm:flex-row">
                 <a
-                  href={BIZ.naverPlace}
+                  href={BIZ.naverPlaceReview}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-2 bg-[#03C75A] px-6 py-4 text-base font-semibold text-white transition-colors hover:bg-[#02B351]"
                 >
-                  <span className="font-black">N</span> 네이버 지도에서 OASIS 보기
+                  <span className="font-black">N</span> 방문자 리뷰 쓰러 가기
                 </a>
                 <a
                   href={BIZ.kakao}
