@@ -6,6 +6,7 @@ import Faq from "@/components/Faq";
 import CtaBand from "@/components/CtaBand";
 import JsonLd from "@/components/JsonLd";
 import PostCard from "@/components/blog/PostCard";
+import TrackedLink from "@/components/TrackedLink";
 import { POSTS } from "@/lib/blog";
 import { OG_BASE, BIZ, OFFICE_PLANS, OFFICE_MIN_PRICE, SITE_URL } from "@/lib/site";
 
@@ -159,28 +160,34 @@ export default function VirtualOfficePage() {
         lead="사무실을 얻지 않고도 파주 운정신도시의 사업장 주소로 사업자등록·법인설립을 할 수 있습니다. 임대차계약서는 계약 당일 발급하고, 세무서 확인은 상주 운영자가 응대하며, 등록이 반려되면 전액 환불합니다."
       >
         <div className="flex flex-wrap gap-4">
-          <a
+          <TrackedLink
             href={BIZ.applyForm}
+            ctaType="apply_form"
+            location="virtual_office_page_hero"
             target="_blank"
             rel="noopener noreferrer"
             className="bg-[#7A9D7C] px-8 py-4 font-semibold text-white transition-colors hover:bg-[#5D6E59]"
           >
             비상주사무실 신청하기
-          </a>
-          <a
+          </TrackedLink>
+          <TrackedLink
             href={BIZ.kakao}
+            ctaType="kakao"
+            location="virtual_office_page_hero"
             target="_blank"
             rel="noopener noreferrer"
             className="bg-[#FEE500] px-8 py-4 font-semibold text-[#3C1E1E] transition-colors hover:bg-[#FFD700]"
           >
             카카오톡으로 업종 확인
-          </a>
-          <a
+          </TrackedLink>
+          <TrackedLink
             href={"tel:" + BIZ.phone}
+            ctaType="call"
+            location="virtual_office_page_hero"
             className="border-2 border-[#7A9D7C] px-8 py-4 font-semibold text-[#5D4E37] transition-colors hover:bg-[#F5F1E8]"
           >
             전화 {BIZ.phone}
-          </a>
+          </TrackedLink>
         </div>
         <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[#6B5D52]">
           {["임대차계약서 당일 발급", "세무서 실사 응대", "반려 시 전액 환불", "보증금·위약금 없음", "비대면 계약"].map((t) => (
@@ -274,8 +281,10 @@ export default function VirtualOfficePage() {
                     </li>
                   ))}
                 </ul>
-                <a
+                <TrackedLink
                   href={BIZ.applyForm}
+                  ctaType="apply_form"
+                  location={`virtual_office_plan_${plan.name}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={
@@ -286,7 +295,7 @@ export default function VirtualOfficePage() {
                   }
                 >
                   {plan.name} 신청
-                </a>
+                </TrackedLink>
               </div>
             ))}
           </div>
@@ -454,6 +463,7 @@ export default function VirtualOfficePage() {
       <CtaBand
         heading="업종만 알려주시면 등록 가능 여부를 바로 확인해 드립니다"
         description="전화 한 통, 카카오톡 한 줄이면 됩니다. 계약 당일 임대차계약서를 받고 홈택스에서 바로 신청하세요."
+        location="virtual_office_page_bottom"
       />
     </>
   );

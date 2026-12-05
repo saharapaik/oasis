@@ -275,6 +275,7 @@ export default function PricingPage() {
       <CtaBand
         heading="어떤 요금제가 맞는지 모르겠다면"
         description="이용 목적과 기간만 알려주시면 가장 저렴한 조합을 안내드립니다."
+        location="pricing_page"
       />
     </>
   );

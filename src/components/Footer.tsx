@@ -1,4 +1,5 @@
 import Link from "next/link";
+import TrackedLink from "./TrackedLink";
 import { BIZ, SERVICE_PAGES } from "@/lib/site";
 
 export default function Footer() {
@@ -47,9 +48,9 @@ export default function Footer() {
             <h3 className="text-lg font-semibold mb-4">연락처</h3>
             <ul className="space-y-2 text-[#C4B5A0]">
               <li>
-                <a href={"tel:" + BIZ.phone} className="hover:text-[#F5F1E8]">
+                <TrackedLink href={"tel:" + BIZ.phone} ctaType="call" location="footer" className="hover:text-[#F5F1E8]">
                   {BIZ.phone}
-                </a>
+                </TrackedLink>
               </li>
               <li>{BIZ.email}</li>
               <li>

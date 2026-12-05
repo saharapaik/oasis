@@ -10,6 +10,7 @@ import PostCard, { CategoryChip, PostMeta } from "@/components/blog/PostCard";
 import ReadingProgress from "@/components/blog/ReadingProgress";
 import ShareButtons from "@/components/blog/ShareButtons";
 import Toc from "@/components/blog/Toc";
+import TrackedLink from "@/components/TrackedLink";
 import { POSTS, getCategory, getPost, headings, relatedPosts } from "@/lib/blog";
 import { BIZ, OG_BASE, SITE_URL } from "@/lib/site";
 
@@ -178,12 +179,12 @@ export default async function BlogPostPage({ params }: { params: Promise<Params>
                   글에 적은 요금과 절차는 모두 운정점 기준이며, 세법·제도는 작성 시점을 기준으로 확인했습니다.
                 </p>
                 <div className="mt-3 flex gap-4 text-sm font-semibold">
-                  <a href={"tel:" + BIZ.phone} className="text-[#7A9D7C] hover:underline">
+                  <TrackedLink href={"tel:" + BIZ.phone} ctaType="call" location="blog_post_author_card" className="text-[#7A9D7C] hover:underline">
                     {BIZ.phone}
-                  </a>
-                  <a href={BIZ.kakao} target="_blank" rel="noopener noreferrer" className="text-[#7A9D7C] hover:underline">
+                  </TrackedLink>
+                  <TrackedLink href={BIZ.kakao} ctaType="kakao" location="blog_post_author_card" target="_blank" rel="noopener noreferrer" className="text-[#7A9D7C] hover:underline">
                     카카오톡 채널
-                  </a>
+                  </TrackedLink>
                 </div>
               </div>
             </div>
@@ -201,9 +202,9 @@ export default async function BlogPostPage({ params }: { params: Promise<Params>
               <Toc items={toc} />
               <div className="rounded-2xl bg-[#F5F1E8] p-5">
                 <p className="text-xs font-semibold tracking-[0.2em] text-[#A8987A]">바로 문의</p>
-                <a href={"tel:" + BIZ.phone} className="mt-2 block text-lg font-bold text-[#5D4E37] hover:text-[#8B6F47]">
+                <TrackedLink href={"tel:" + BIZ.phone} ctaType="call" location="blog_post_sidebar" className="mt-2 block text-lg font-bold text-[#5D4E37] hover:text-[#8B6F47]">
                   {BIZ.phone}
-                </a>
+                </TrackedLink>
                 <p className="mt-1 text-xs text-[#6B5D52]">{BIZ.hours}</p>
               </div>
             </div>
@@ -233,6 +234,7 @@ export default async function BlogPostPage({ params }: { params: Promise<Params>
       <CtaBand
         heading="글로 다 풀리지 않는 건 바로 물어보세요"
         description="업종, 일정, 예산만 알려주시면 맞는 플랜과 절차를 바로 안내드립니다."
+        location="blog_post_bottom"
       />
     </>
   );

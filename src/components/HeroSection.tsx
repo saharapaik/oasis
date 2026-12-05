@@ -1,4 +1,5 @@
 import Image from "next/image";
+import TrackedLink from "./TrackedLink";
 export default function HeroSection() {
   return (
     <section className="relative min-h-[100svh] flex items-center justify-center overflow-hidden pt-28 pb-28">
@@ -53,12 +54,14 @@ export default function HeroSection() {
               <span className="relative z-10">서비스 둘러보기</span>
               <div className="absolute inset-0 bg-[#F5E6D3] transform translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
             </a>
-            <a
+            <TrackedLink
               href="tel:010-2356-8836"
+              ctaType="call"
+              location="home_hero"
               className="border-2 border-white text-white px-10 py-5 text-lg font-semibold hover:bg-white hover:text-[#5D4E37] transition-all duration-300"
             >
               상담 문의하기
-            </a>
+            </TrackedLink>
           </div>
 
           {/* Stats - Horizontal */}

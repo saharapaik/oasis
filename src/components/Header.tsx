@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import TrackedLink from "./TrackedLink";
 import { BIZ, SERVICE_PAGES } from "@/lib/site";
 
 export default function Header() {
@@ -41,12 +42,14 @@ export default function Header() {
 
           {/* CTA Button */}
           <div className="hidden md:block">
-            <a
+            <TrackedLink
               href={"tel:" + BIZ.phone}
+              ctaType="call"
+              location="header_desktop"
               className="bg-[#8B6F47] text-[#FFF9F0] px-5 py-2 rounded-full hover:bg-[#5D4E37] transition-colors font-medium text-sm warm-shadow"
             >
               상담문의
-            </a>
+            </TrackedLink>
           </div>
 
           {/* Mobile Menu Button */}
@@ -93,12 +96,14 @@ export default function Header() {
                 {item.label}
               </Link>
             ))}
-            <a
+            <TrackedLink
               href={"tel:" + BIZ.phone}
+              ctaType="call"
+              location="header_mobile"
               className="block mt-4 bg-[#8B6F47] text-[#FFF9F0] px-5 py-2 rounded-full text-center hover:bg-[#5D4E37] transition-colors"
             >
               상담문의
-            </a>
+            </TrackedLink>
           </div>
         )}
       </nav>

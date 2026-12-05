@@ -4,6 +4,7 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import JsonLd from "@/components/JsonLd";
 import PostGrid from "@/components/blog/PostGrid";
 import { FeaturedPostCard } from "@/components/blog/PostCard";
+import TrackedLink from "@/components/TrackedLink";
 import { POSTS } from "@/lib/blog";
 import { BIZ, OG_BASE, SITE_URL } from "@/lib/site";
 
@@ -75,14 +76,16 @@ export default function BlogIndexPage() {
                   className="absolute inset-0 h-full w-full object-cover"
                 />
               </div>
-              <Link
+              <TrackedLink
                 href={BIZ.kakao}
+                ctaType="kakao"
+                location="blog_index"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="absolute -bottom-5 left-6 inline-flex items-center gap-2 rounded-full bg-[#5D4E37] px-6 py-3 text-sm font-semibold text-[#FFF9F0] warm-shadow-lg transition-colors hover:bg-[#8B6F47]"
               >
                 궁금한 건 카카오톡으로
-              </Link>
+              </TrackedLink>
             </div>
           </div>
         </div>

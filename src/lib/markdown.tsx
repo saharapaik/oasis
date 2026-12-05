@@ -17,6 +17,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import TrackedLink from "@/components/TrackedLink";
 import type { ReactNode } from "react";
 import { slugify } from "./blog";
 
@@ -147,10 +148,27 @@ function inline(text: string): ReactNode[] {
     const m = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
     if (m) {
       const [, label, href] = m;
-      return href.startsWith("/") || href.startsWith("#") ? (
-        <Link key={idx} href={href}>
+      if (href.startsWith("/") || href.startsWith("#")) {
+        return (
+          <Link key={idx} href={href}>
+            {label}
+          </Link>
+        );
+      }
+      /** 블로그 본문 속 전화·카카오·네이버예약·리뷰 링크는 전부 GA4 cta_click 이벤트로 남긴다. */
+      const ctaType = href.startsWith("tel:")
+        ? "call"
+        : href.includes("pf.kakao.com")
+          ? "kakao"
+          : href.includes("/booking")
+            ? "naver_booking"
+            : href.includes("/review")
+              ? "naver_review"
+              : null;
+      return ctaType ? (
+        <TrackedLink key={idx} href={href} target="_blank" rel="noopener noreferrer" ctaType={ctaType} location="blog_body">
           {label}
-        </Link>
+        </TrackedLink>
       ) : (
         <a key={idx} href={href} target="_blank" rel="noopener noreferrer">
           {label}

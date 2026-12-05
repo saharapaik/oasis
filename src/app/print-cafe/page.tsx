@@ -4,6 +4,7 @@ import PageHero from "@/components/PageHero";
 import Faq from "@/components/Faq";
 import CtaBand from "@/components/CtaBand";
 import JsonLd from "@/components/JsonLd";
+import TrackedLink from "@/components/TrackedLink";
 import { OG_BASE, BIZ, PRINT_PRICES, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -80,12 +81,14 @@ export default function PrintCafePage() {
         }
         lead="운정신도시에서 급하게 서류를 출력해야 할 때 24시간 이용할 수 있습니다. 흑백 70원, 컬러 200원부터 시작하고 스캔·팩스·코팅까지 한 곳에서 해결됩니다."
       >
-        <a
+        <TrackedLink
           href={"tel:" + BIZ.phone}
+          ctaType="call"
+          location="print_cafe_page_hero"
           className="inline-block bg-[#7A9D7C] text-white px-8 py-4 font-semibold hover:bg-[#5D6E59] transition-colors"
         >
           전화 문의 {BIZ.phone}
-        </a>
+        </TrackedLink>
       </PageHero>
 
       <section className="py-20 bg-white">
@@ -163,6 +166,7 @@ export default function PrintCafePage() {
       <CtaBand
         heading="출력이 급하신가요?"
         description="필요한 작업과 분량을 알려주시면 가능 여부를 바로 확인해 드립니다."
+        location="print_cafe_page"
       />
     </>
   );

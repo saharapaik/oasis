@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import TrackedLink from "./TrackedLink";
 import { BIZ, MEETING_ROOMS } from "@/lib/site";
 
 const rooms = MEETING_ROOMS;
@@ -73,8 +74,10 @@ export default function MeetingRoomSection() {
 
         {/* CTA */}
         <div className="text-center">
-          <a
+          <TrackedLink
             href={BIZ.naverBooking}
+            ctaType="naver_booking"
+            location="home_meeting_room_section"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-3 bg-[#5D4E37] text-white px-10 py-5 text-lg font-semibold hover:bg-[#8B6F47] transition-colors group"
@@ -83,7 +86,7 @@ export default function MeetingRoomSection() {
             <svg className="w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
             </svg>
-          </a>
+          </TrackedLink>
           <p className="mt-6">
             <Link
               href="/meeting-room"

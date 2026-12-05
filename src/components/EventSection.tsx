@@ -1,4 +1,5 @@
 import Image from "next/image";
+import TrackedLink from "./TrackedLink";
 import { BIZ } from "@/lib/site";
 
 /**
@@ -63,22 +64,26 @@ export default function EventSection() {
               </ol>
 
               <div className="flex flex-col gap-3 sm:flex-row">
-                <a
+                <TrackedLink
                   href={BIZ.naverPlaceReview}
+                  ctaType="naver_review"
+                  location="home_event_section"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-2 bg-[#03C75A] px-6 py-4 text-base font-semibold text-white transition-colors hover:bg-[#02B351]"
                 >
                   <span className="font-black">N</span> 방문자 리뷰 쓰러 가기
-                </a>
-                <a
+                </TrackedLink>
+                <TrackedLink
                   href={BIZ.kakao}
+                  ctaType="kakao"
+                  location="home_event_section"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-2 bg-[#FAE100] px-6 py-4 text-base font-semibold text-[#3C1E1E] transition-colors hover:bg-[#F5D800]"
                 >
                   카카오톡 채널 친구추가
-                </a>
+                </TrackedLink>
               </div>
             </div>
 

@@ -4,6 +4,7 @@ import PageHero from "@/components/PageHero";
 import Faq from "@/components/Faq";
 import CtaBand from "@/components/CtaBand";
 import JsonLd from "@/components/JsonLd";
+import TrackedLink from "@/components/TrackedLink";
 import { OG_BASE, BIZ, MEETING_ROOMS, MEETING_DISCOUNTS, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -99,28 +100,34 @@ export default function MeetingRoomPage() {
         lead="운정신도시 미래로에 있는 시간제 회의실입니다. 소규모 미팅은 시간당 10,000원, 컨퍼런스룸은 10인 이하 40,000원·11~20인 60,000원이며 빔프로젝터와 대형 스크린, 주차를 지원합니다. 네이버 예약으로 바로 잡을 수 있습니다."
       >
         <div className="flex flex-wrap gap-4">
-          <a
+          <TrackedLink
             href={BIZ.naverBooking}
+            ctaType="naver_booking"
+            location="meeting_room_page_hero"
             target="_blank"
             rel="noopener noreferrer"
             className="bg-[#03C75A] text-white px-8 py-4 font-semibold hover:bg-[#02b150] transition-colors"
           >
             네이버 예약으로 바로 잡기
-          </a>
-          <a
+          </TrackedLink>
+          <TrackedLink
             href={"tel:" + BIZ.phone}
+            ctaType="call"
+            location="meeting_room_page_hero"
             className="bg-[#5D4E37] text-white px-8 py-4 font-semibold hover:bg-[#8B6F47] transition-colors"
           >
             전화로 예약하기
-          </a>
-          <a
+          </TrackedLink>
+          <TrackedLink
             href={BIZ.kakao}
+            ctaType="kakao"
+            location="meeting_room_page_hero"
             target="_blank"
             rel="noopener noreferrer"
             className="border-2 border-[#8B6F47] text-[#5D4E37] px-8 py-4 font-semibold hover:bg-[#F5E6D3] transition-colors"
           >
             카카오톡으로 예약하기
-          </a>
+          </TrackedLink>
         </div>
       </PageHero>
 
@@ -223,6 +230,7 @@ export default function MeetingRoomPage() {
       <CtaBand
         heading="회의실 예약, 네이버에서 바로 잡으세요"
         description="네이버 예약에서 빈 시간을 확인하고 결제까지 끝낼 수 있습니다. 전화·카카오톡 문의도 받습니다."
+        location="meeting_room_page"
       />
     </>
   );

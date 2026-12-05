@@ -4,6 +4,7 @@ import Link from "next/link";
 import PageHero from "@/components/PageHero";
 import Faq from "@/components/Faq";
 import CtaBand from "@/components/CtaBand";
+import TrackedLink from "@/components/TrackedLink";
 import JsonLd from "@/components/JsonLd";
 import { OG_BASE, BIZ, HOURLY_PRICES, PERIOD_PRICES, SITE_URL } from "@/lib/site";
 
@@ -120,12 +121,14 @@ export default function StudyCafePage() {
         lead="파주시 운정신도시 미래로에 있는 24시간 연중무휴 스터디카페입니다. 시간제 1시간 1,000원부터 28일권 79,000원까지, 수험 준비·자격증·재택근무 일정에 맞춰 고를 수 있습니다."
       >
         <div className="flex flex-wrap gap-4">
-          <a
+          <TrackedLink
             href={"tel:" + BIZ.phone}
+            ctaType="call"
+            location="study_cafe_page_hero"
             className="bg-[#5D4E37] text-white px-8 py-4 font-semibold hover:bg-[#8B6F47] transition-colors"
           >
             전화로 좌석 문의
-          </a>
+          </TrackedLink>
           <Link
             href="/pricing"
             className="border-2 border-[#8B6F47] text-[#5D4E37] px-8 py-4 font-semibold hover:bg-[#F5E6D3] transition-colors"
@@ -287,6 +290,7 @@ export default function StudyCafePage() {
       <CtaBand
         heading="운정 스터디카페, 지금 좌석 확인하세요"
         description="좌석 현황과 기간제 등록은 전화나 카카오톡 채널로 바로 안내드립니다."
+        location="study_cafe_page"
       />
     </>
   );

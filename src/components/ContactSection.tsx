@@ -1,3 +1,5 @@
+import TrackedLink from "./TrackedLink";
+
 export default function ContactSection() {
   return (
     <section id="contact" className="py-32 bg-[#FFF9F0] paper-texture">
@@ -55,9 +57,9 @@ export default function ContactSection() {
                 </div>
                 <div>
                   <h4 className="font-semibold text-[#5D4E37] mb-1">전화번호</h4>
-                  <a href="tel:010-2356-8836" className="text-[#8B6F47] hover:underline text-lg font-medium">
+                  <TrackedLink href="tel:010-2356-8836" ctaType="call" location="contact_info" className="text-[#8B6F47] hover:underline text-lg font-medium">
                     010-2356-8836
-                  </a>
+                  </TrackedLink>
                 </div>
               </div>
 
@@ -106,15 +108,17 @@ export default function ContactSection() {
 
             {/* CTA */}
             <div className="mt-8 flex flex-col sm:flex-row gap-4">
-              <a
+              <TrackedLink
                 href="tel:010-2356-8836"
+                ctaType="call"
+                location="contact_section_map_cta"
                 className="flex items-center justify-center gap-2 bg-[#8B6F47] text-[#FFF9F0] px-6 py-4 rounded-full font-semibold hover:bg-[#5D4E37] transition-colors warm-shadow"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                 </svg>
                 전화 문의
-              </a>
+              </TrackedLink>
               <a
                 href="https://map.naver.com/p/search/경기도 파주시 미래로 369-27"
                 target="_blank"
@@ -144,8 +148,10 @@ export default function ContactSection() {
 
             <div className="grid md:grid-cols-2 gap-6">
               {/* Phone */}
-              <a
+              <TrackedLink
                 href="tel:010-2356-8836"
+                ctaType="call"
+                location="contact_section_grid"
                 className="group flex flex-col items-center p-8 bg-[#F5F1E8] hover:bg-[#F5E6D3] rounded-xl transition-colors"
               >
                 <div className="w-20 h-20 bg-[#8B6F47] text-white rounded-full flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
@@ -156,11 +162,13 @@ export default function ContactSection() {
                 <h4 className="font-bold text-[#5D4E37] mb-2 text-lg">전화 문의</h4>
                 <p className="text-lg font-semibold text-[#8B6F47] mb-2">010-2356-8836</p>
                 <p className="text-sm text-[#6B5D52] text-center">즉시 상담 가능</p>
-              </a>
+              </TrackedLink>
 
               {/* Kakao */}
-              <a
+              <TrackedLink
                 href="http://pf.kakao.com/_gpqxnK"
+                ctaType="kakao"
+                location="contact_section_grid"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="group flex flex-col items-center p-8 bg-[#FEE500] hover:bg-[#FFD700] rounded-xl transition-colors relative"
@@ -176,7 +184,7 @@ export default function ContactSection() {
                 <h4 className="font-bold text-[#3C1E1E] mb-2 text-lg">카카오톡 채널</h4>
                 <p className="text-sm text-[#3C1E1E] text-center font-medium mb-1">채널 추가 후 문의 가능</p>
                 <p className="text-xs text-[#3C1E1E]/70 text-center">클릭하여 채널을 추가해주세요</p>
-              </a>
+              </TrackedLink>
             </div>
 
             {/* Email info (non-clickable) */}
