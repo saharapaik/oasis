@@ -34,6 +34,8 @@ export const individualVsCorporate: Post = {
 
 > 💡 이미 3.3% 프리랜서로 일하고 있다면 법인보다 먼저 볼 문제가 있습니다. [프리랜서 3.3% vs 사업자등록](/blog/freelancer-3-3-vs-business-registration)에서 그 기준부터 확인하세요.
 
+![법인 설립 서류와 법인 인감](/images/blog/corp-seal-documents.jpg "법인은 절차가 하나 더 늘어나는 대신, 책임도 자본금 범위로 분리됩니다")
+
 ## 설립 절차와 비용 차이
 
 - **개인사업자**: 홈택스에서 온라인 신청, 당일~2일 내 발급. 비용은 사실상 0원입니다.
