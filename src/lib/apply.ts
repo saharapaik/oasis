@@ -138,13 +138,20 @@ export async function sendTelegramPhoto(dataUrl: string, caption: string): Promi
   if (!res.ok) throw new Error(`텔레그램 사진 전송 실패: ${await res.text().catch(() => "")}`);
 }
 
-/** Google Apps Script 웹앱으로 구조화된 신청 데이터 한 줄을 전달한다. */
-export async function postToSheet(row: Record<string, string | number | boolean>): Promise<void> {
+/**
+ * Google Apps Script 웹앱으로 구조화된 데이터 한 줄을 전달한다.
+ * sheetName 을 null 로 두면 기본 시트(비대면 계약 신청대장)에 쌓이고,
+ * 이름을 주면 그 이름의 탭(없으면 Apps Script 쪽에서 자동 생성)에 쌓인다.
+ */
+export async function postToSheet(
+  sheetName: string | null,
+  row: Record<string, string | number | boolean>,
+): Promise<void> {
   const url = must("GAS_WEBHOOK_URL");
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(row),
+    body: JSON.stringify(sheetName ? { _sheet: sheetName, ...row } : row),
     redirect: "follow",
   });
   if (!res.ok) throw new Error(`구글시트 기록 실패: ${await res.text().catch(() => "")}`);

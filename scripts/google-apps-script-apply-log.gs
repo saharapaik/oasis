@@ -25,6 +25,8 @@ const COLUMNS = [
   { key: "birth", label: "생년월일" },
   { key: "phone", label: "연락처" },
   { key: "address", label: "주소" },
+  { key: "email", label: "이메일" },
+  { key: "bizRegNo", label: "사업자등록번호" },
   { key: "roomNo", label: "희망호실" },
   { key: "startDate", label: "희망시작일" },
   { key: "endDate", label: "희망종료일" },
@@ -35,6 +37,7 @@ const COLUMNS = [
   { key: "nameMatch", label: "예금주일치" },
   { key: "smsVerified", label: "SMS본인확인" },
   { key: "status", label: "상태" },
+  { key: "depositConfirmed", label: "입금확인" }, // 직원이 실제 입금 확인 후 시트에서 직접 체크/기록하는 칸. API로는 채우지 않는다.
 ];
 
 function doPost(e) {

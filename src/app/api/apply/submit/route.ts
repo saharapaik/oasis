@@ -13,6 +13,8 @@ type ApplyPayload = {
   tenantBirth?: string;
   phone?: string;
   tenantAddress?: string;
+  tenantEmail?: string;
+  bizRegNo?: string;
   roomNo?: string;
   startDate?: string;
   endDate?: string;
@@ -38,6 +40,7 @@ export async function POST(req: Request) {
       "tenantName",
       "tenantBirth",
       "phone",
+      "tenantEmail",
       "refundBank",
       "refundAccountNo",
       "depositorName",
@@ -77,6 +80,7 @@ export async function POST(req: Request) {
       `성명: ${body.tenantName} (${body.tenantBirth})`,
       `연락처: ${body.phone} (${smsBypassed ? "SMS 인증 우회됨 — 실제 본인확인 아님" : "SMS 본인확인 완료"})`,
       `주소: ${body.tenantAddress || "-"}`,
+      `이메일(연락용): ${body.tenantEmail} / 사업자등록번호: ${body.bizRegNo || "미보유(등록 완료 후 안내 → 그때 세금계산서 발급)"}`,
       `희망 호실/기간: ${body.roomNo || "-"} / ${body.startDate || "-"} ~ ${body.endDate || "-"}`,
       `월 임대료 희망: ${body.monthlyRent || "-"}`,
       `환급계좌: ${body.refundBank} ${body.refundAccountNo} (예금주 ${body.depositorName}) — 성명 일치: ${nameMatch ? "✅ 일치" : "⚠️ 불일치, 확인 필요"}`,
@@ -92,13 +96,15 @@ export async function POST(req: Request) {
 
     // 구글 Apps Script 쪽으로 가는 키는 한글 깨짐 이슈를 피하려고 영문 키만 쓴다.
     // 시트에 표시되는 한글 컬럼명은 scripts/google-apps-script-apply-log.gs 쪽에서 매핑한다.
-    await postToSheet({
+    await postToSheet(null, {
       contractNo,
       receivedAt: new Date().toISOString(),
       name: body.tenantName!,
       birth: body.tenantBirth!,
       phone: body.phone!,
       address: body.tenantAddress || "",
+      email: body.tenantEmail!,
+      bizRegNo: body.bizRegNo || "",
       roomNo: body.roomNo || "",
       startDate: body.startDate || "",
       endDate: body.endDate || "",

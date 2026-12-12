@@ -3,6 +3,7 @@ Allow: /
 Disallow: /coupon-template.html
 Disallow: /tools/
 Disallow: /apply.html
+Disallow: /tax-invoice.html
 
 Sitemap: https://oasis-study.vercel.app/sitemap.xml
 

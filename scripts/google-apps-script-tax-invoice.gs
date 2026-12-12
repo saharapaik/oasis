@@ -1,0 +1,80 @@
+/**
+ * OASIS 세금계산서 신청(/tax-invoice.html) 접수용 Google Apps Script.
+ * apply.html 쪽 신청대장과는 별개의 구글시트에 붙인다 — 담당자가 다를 수 있고,
+ * 사업자등록증 원본을 구글 드라이브에 보관하기 위해 완전히 분리했다.
+ *
+ * 설치 방법
+ * 1. 이 시트(세금계산서 신청용)에서 확장 프로그램 > Apps Script 를 연다.
+ * 2. 기본 코드를 지우고 이 파일 내용 전체를 붙여넣는다.
+ * 3. 배포 > 새 배포 → 유형 "웹 앱"
+ *    - 실행 계정: 나 (본인)
+ *    - 액세스 권한: 누구나 (Anyone)
+ * 4. 처음 배포할 때 "Drive 파일 생성/수정" 권한 승인 창이 뜬다 — 반드시 허용해야
+ *    사업자등록증 파일을 저장할 수 있다.
+ * 5. 나온 웹 앱 URL을 Vercel 환경변수 TAX_INVOICE_GAS_URL 에 넣는다.
+ * 6. 수정 후 재배포는 "배포 관리 > 수정(연필) > 버전: 새 버전" 으로 — URL 유지됨.
+ *
+ * 사업자등록증 파일은 이 스크립트를 실행하는 구글 계정의 드라이브(폴더: "OASIS 사업자등록증")에
+ * 저장되며, 기본적으로 비공개(소유자만 열람 가능)다. 다른 사람과 공유하려면 드라이브에서
+ * 직접 공유 설정을 바꾸면 된다.
+ */
+
+const SHEET_NAME = "세금계산서신청";
+const DRIVE_FOLDER_NAME = "OASIS 사업자등록증";
+
+const COLUMNS = [
+  { key: "receivedAt", label: "접수일시" },
+  { key: "contractNo", label: "계약번호" },
+  { key: "companyName", label: "상호" },
+  { key: "repName", label: "대표자명" },
+  { key: "bizRegNo", label: "사업자등록번호" },
+  { key: "email", label: "이메일" },
+  { key: "fileUrl", label: "사업자등록증" },
+  { key: "status", label: "상태" },
+];
+
+function getOrCreateFolder_(name) {
+  const it = DriveApp.getFoldersByName(name);
+  if (it.hasNext()) return it.next();
+  return DriveApp.createFolder(name);
+}
+
+function saveCertFile_(dataUrl, contractNo) {
+  const m = /^data:([^;]+);base64,(.+)$/.exec(dataUrl || "");
+  if (!m) throw new Error("잘못된 파일 데이터입니다.");
+  const mime = m[1];
+  const base64 = m[2];
+  const ext = mime.indexOf("pdf") >= 0 ? "pdf" : (mime.split("/")[1] || "jpg");
+  const bytes = Utilities.base64Decode(base64);
+  const blob = Utilities.newBlob(bytes, mime, `${contractNo}_사업자등록증.${ext}`);
+  const folder = getOrCreateFolder_(DRIVE_FOLDER_NAME);
+  const file = folder.createFile(blob);
+  return file.getUrl();
+}
+
+function doPost(e) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+  const data = JSON.parse(e.postData.contents);
+
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(COLUMNS.map((c) => c.label));
+    sheet.setFrozenRows(1);
+  }
+
+  const fileUrl = data.bizCertDataUrl ? saveCertFile_(data.bizCertDataUrl, data.contractNo || "미상") : "";
+
+  const row = COLUMNS.map((c) => {
+    if (c.key === "receivedAt") return data.receivedAt || new Date().toISOString();
+    if (c.key === "fileUrl") return fileUrl;
+    return data[c.key] !== undefined ? data[c.key] : "";
+  });
+  sheet.appendRow(row);
+
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, fileUrl }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet() {
+  return ContentService.createTextOutput("OASIS tax-invoice webhook is alive.");
+}
