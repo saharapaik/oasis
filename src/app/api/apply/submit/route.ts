@@ -4,8 +4,11 @@ import {
   postToSheet,
   sendTelegramMessage,
   sendTelegramPhoto,
+  signApproveToken,
   verifyVerifiedToken,
 } from "@/lib/apply";
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 type ApplyPayload = {
   verifiedToken?: string;
@@ -92,13 +95,11 @@ export async function POST(req: Request) {
       .filter(Boolean)
       .join("\n");
 
-    await sendTelegramMessage(summary);
-    await sendTelegramPhoto(body.idPhotoDataUrl!, `[${contractNo}] 신분증 사본 — ${body.tenantName}`);
-    await sendTelegramPhoto(body.signatureDataUrl!, `[${contractNo}] 서명 — ${body.tenantName}`);
-
     // 구글 Apps Script 쪽으로 가는 키는 한글 깨짐 이슈를 피하려고 영문 키만 쓴다.
     // 시트에 표시되는 한글 컬럼명은 scripts/google-apps-script-apply-log.gs 쪽에서 매핑한다.
-    await postToSheet(null, {
+    // 신분증·서명 이미지는 Apps Script 가 구글 드라이브에 저장하고 그 링크를 돌려준다
+    // (링크는 승인 토큰에 실어 보내 나중에 PDF 생성 시 그대로 가져다 쓴다).
+    const sheetResult = await postToSheet(null, {
       contractNo,
       receivedAt: new Date().toISOString(),
       name: body.tenantName!,
@@ -119,7 +120,39 @@ export async function POST(req: Request) {
       nameMatch: nameMatch ? "일치" : "불일치",
       smsVerified: smsBypassed ? "우회(테스트)" : "완료",
       status: smsBypassed ? "⚠️SMS우회 신청접수(담당자 확인 대기)" : "신청접수(담당자 확인 대기)",
+      idPhotoDataUrl: body.idPhotoDataUrl!,
+      signatureDataUrl: body.signatureDataUrl!,
     });
+    const idPhotoUrl = String(sheetResult.idPhotoUrl || "");
+    const signatureUrl = String(sheetResult.signatureUrl || "");
+
+    const approveToken = signApproveToken(
+      {
+        contractNo,
+        tenantName: body.tenantName!,
+        tenantBirth: body.tenantBirth!,
+        phone: body.phone!,
+        tenantAddress: body.tenantAddress || "",
+        tenantEmail: body.tenantEmail!,
+        planLabel: body.planLabel || "",
+        startDate: body.startDate || "",
+        endDate: body.endDate || "",
+        monthlyRent: Number(body.monthlyRent || 0),
+        refundBank: body.refundBank!,
+        refundAccountNo: body.refundAccountNo!,
+        depositorName: body.depositorName!,
+        idPhotoUrl,
+        signatureUrl,
+      },
+      SEVEN_DAYS_MS,
+    );
+    const approveUrl = `https://oasis-study.vercel.app/api/apply/approve?token=${encodeURIComponent(approveToken)}`;
+
+    await sendTelegramMessage(
+      summary + `\n\n입금 확인 후 승인: ${approveUrl}\n(승인 즉시 계약서 PDF 생성 + 고객 이메일 자동 발송)`,
+    );
+    await sendTelegramPhoto(body.idPhotoDataUrl!, `[${contractNo}] 신분증 사본 — ${body.tenantName}`);
+    await sendTelegramPhoto(body.signatureDataUrl!, `[${contractNo}] 서명 — ${body.tenantName}`);
 
     return NextResponse.json({ ok: true, contractNo });
   } catch (err) {

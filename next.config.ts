@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   // Vercel 빌드의 파일 추적기가 chromium 바이너리를 자동으로 못 찾아서 명시적으로 포함시킨다.
   outputFileTracingIncludes: {
     "/api/test-pdf": ["./node_modules/@sparticuz/chromium/bin/**"],
-    "/api/apply/approve": ["./node_modules/@sparticuz/chromium/bin/**"],
+    "/api/apply/approve": ["./node_modules/@sparticuz/chromium/bin/**", "./assets/**"],
   },
 };
 

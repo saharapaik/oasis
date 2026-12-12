@@ -168,7 +168,7 @@ export async function sendTelegramPhoto(dataUrl: string, caption: string): Promi
 export async function postToSheet(
   sheetName: string | null,
   row: Record<string, string | number | boolean>,
-): Promise<void> {
+): Promise<Record<string, unknown>> {
   const url = must("GAS_WEBHOOK_URL");
   const res = await fetch(url, {
     method: "POST",
@@ -177,6 +177,104 @@ export async function postToSheet(
     redirect: "follow",
   });
   if (!res.ok) throw new Error(`구글시트 기록 실패: ${await res.text().catch(() => "")}`);
+  return (await res.json().catch(() => ({}))) as Record<string, unknown>;
+}
+
+export type ApprovePayload = {
+  contractNo: string;
+  tenantName: string;
+  tenantBirth: string;
+  phone: string;
+  tenantAddress: string;
+  tenantEmail: string;
+  planLabel: string;
+  startDate: string;
+  endDate: string;
+  monthlyRent: number;
+  refundBank: string;
+  refundAccountNo: string;
+  depositorName: string;
+  idPhotoUrl: string;
+  signatureUrl: string;
+  exp: number;
+};
+
+/** 승인 링크 토큰 — 텔레그램 알림에 실어 보내고, 직원이 클릭하면 서버가 복호화해 PDF를 만든다. */
+export function signApproveToken(data: Omit<ApprovePayload, "exp">, ttlMs: number): string {
+  const payload: ApprovePayload = { ...data, exp: Date.now() + ttlMs };
+  const body = b64url(JSON.stringify(payload));
+  const sig = hmac(body);
+  return `${body}.${sig}`;
+}
+
+export function verifyApproveToken(token: string): ApprovePayload | null {
+  const [body, sig] = (token || "").split(".");
+  if (!body || !sig) return null;
+  if (hmac(body) !== sig) return null;
+  try {
+    const payload = JSON.parse(fromB64url(body)) as ApprovePayload;
+    if (Date.now() > payload.exp) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+/** 구글시트에서 계약번호로 행을 찾아 상태/배정호실/입금확인 등을 갱신한다. */
+export async function updateSheetStatus(
+  contractNo: string,
+  fields: { status?: string; roomNo?: string; depositConfirmed?: string },
+): Promise<void> {
+  const url = must("GAS_WEBHOOK_URL");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "updateStatus", contractNo, ...fields }),
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`구글시트 상태 갱신 실패: ${await res.text().catch(() => "")}`);
+}
+
+/** Resend 로 이메일(첨부파일 포함) 발송. */
+export async function sendEmail(params: {
+  to: string;
+  subject: string;
+  html: string;
+  attachments?: { filename: string; content: Buffer }[];
+}): Promise<void> {
+  const apiKey = must("RESEND_API_KEY");
+  const from = must("EMAIL_FROM");
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from,
+      to: [params.to],
+      subject: params.subject,
+      html: params.html,
+      attachments: (params.attachments || []).map((a) => ({
+        filename: a.filename,
+        content: a.content.toString("base64"),
+      })),
+    }),
+  });
+  if (!res.ok) throw new Error(`이메일 발송 실패: ${await res.text().catch(() => "")}`);
+}
+
+/** Google Drive "/file/d/<id>/view" 링크를 바이트를 직접 내려주는 다운로드 링크로 바꾼다. */
+function toDriveDirectUrl(url: string): string {
+  const m = /\/file\/d\/([^/]+)/.exec(url);
+  if (!m) return url;
+  return `https://drive.google.com/uc?export=download&id=${m[1]}`;
+}
+
+/** Drive 공유 링크 등 임의의 이미지 URL을 받아 data URL(base64)로 변환한다. */
+export async function urlToDataUrl(url: string): Promise<string> {
+  const res = await fetch(toDriveDirectUrl(url));
+  if (!res.ok) throw new Error(`이미지 다운로드 실패 (${res.status}): ${url}`);
+  const contentType = res.headers.get("content-type") || "image/png";
+  const buf = Buffer.from(await res.arrayBuffer());
+  return `data:${contentType};base64,${buf.toString("base64")}`;
 }
 
 export function makeContractNo(): string {
