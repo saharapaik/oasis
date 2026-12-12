@@ -178,7 +178,7 @@ export default function PricingSection() {
             비상주사무실 요금
           </h3>
           <p className="text-center text-sm text-[#6B5D52] mb-8">
-            입금 확인 즉시 계약서가 자동 발급되어, 영업시간 중 신청하면 보통 30분 내로 받아보실 수 있습니다.
+초스피드 발급 시스템으로, 영업시간 중 신청하면 입금 확인 후 보통 30분 내로 계약서를 받아보실 수 있습니다.
             이용보증금은 소액({OFFICE_DEPOSIT})이며 퇴실 즉시 환급 — 숨겨진 몰취조항이 없습니다.
           </p>
 

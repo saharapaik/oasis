@@ -161,7 +161,7 @@ export default function VirtualOfficePage() {
             <span className="text-[#7A9D7C]">사업자등록 주소 월 {OFFICE_MIN_PRICE}부터</span>
           </>
         }
-        lead="사무실을 얻지 않고도 파주 운정신도시의 사업장 주소로 사업자등록·법인설립을 할 수 있습니다. 신청부터 계약서 발급까지 전산화되어 있어, 영업시간 중 신청하면 입금 확인 즉시 계약서가 자동 발급되어 보통 30분 내로 받아보실 수 있습니다. 세무서 확인은 상주 운영자가 응대하며, 등록이 반려되면 전액 환불합니다."
+        lead="사무실을 얻지 않고도 파주 운정신도시의 사업장 주소로 사업자등록·법인설립을 할 수 있습니다. 신청부터 계약서 수령까지 초스피드로 끝나는 발급 시스템을 갖추고 있어, 영업시간 중 신청하면 입금 확인 후 보통 30분 내로 계약서를 받아보실 수 있습니다. 세무서 확인은 상주 운영자가 응대하며, 등록이 반려되면 전액 환불합니다."
       >
         <div className="flex flex-wrap gap-4">
           <TrackedLink
@@ -194,7 +194,7 @@ export default function VirtualOfficePage() {
           </TrackedLink>
         </div>
         <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[#6B5D52]">
-          {["신청 후 30분 내 계약서 자동발급", "세무서 실사 응대", "반려 시 전액 환불", `이용보증금 ${OFFICE_DEPOSIT}(퇴실 즉시 환급, 몰취조항 없음)`, "위약금 없음", "비대면 계약"].map((t) => (
+          {["초스피드 발급 — 신청 후 보통 30분 내 계약서 수령", "세무서 실사 응대", "반려 시 전액 환불", `이용보증금 ${OFFICE_DEPOSIT}(퇴실 즉시 환급, 몰취조항 없음)`, "위약금 없음", "비대면 계약"].map((t) => (
             <li key={t} className="flex items-center gap-1.5">
               <span className="text-[#7A9D7C]">✓</span>
               {t}
