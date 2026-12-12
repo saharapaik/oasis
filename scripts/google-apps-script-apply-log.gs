@@ -30,6 +30,7 @@ const COLUMNS = [
   { key: "address", label: "주소" },
   { key: "email", label: "이메일" },
   { key: "bizRegNo", label: "사업자등록번호" },
+  { key: "bizType", label: "사업자유형" }, // "개인사업자" | "법인사업자" — 법인은 베이직 플랜 불가
   { key: "planLabel", label: "선택플랜" },
   { key: "roomNo", label: "배정호실" }, // 담당자가 배정 후 승인 시 채워짐(updateStatus)
   { key: "startDate", label: "희망시작일" },
@@ -166,6 +167,7 @@ function findEndingSoon_(sheet) {
       endDate: Utilities.formatDate(endDate, tz, "yyyy-MM-dd"), // Date 객체일 수 있어 항상 깨끗한 문자열로 변환
       monthlyRent: Number(row[idx.rent]) || 0,
       roomNo: String(row[idx.roomNo] || ""),
+      bizType: String(row[idx.bizType] || "개인사업자"),
       which,
     });
   }

@@ -177,7 +177,7 @@ export const OFFICE_DEPOSIT = "50,000원";
 export const OFFICE_PLANS = [
   {
     name: "베이직",
-    tagline: "개인사업자 · 사업자등록 주소",
+    tagline: "개인사업자 전용 · 사업자등록 주소 (법인사업자는 스탠다드 플랜부터 가능)",
     price: "15,000",
     priceValue: 15000,
     unit: "원/월",

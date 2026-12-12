@@ -132,6 +132,7 @@ function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToke
   <script>
     const token = ${JSON.stringify(token)};
     const endDate = ${JSON.stringify(data.endDate)};
+    const bizType = ${JSON.stringify(data.bizType)};
     const PLAN_OPTIONS = ${JSON.stringify(PLAN_OPTIONS)};
     const formBox = document.getElementById('formBox');
     const doneBox = document.getElementById('doneBox');
@@ -141,6 +142,7 @@ function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToke
     const planSel = document.getElementById('planSel');
 
     PLAN_OPTIONS.forEach((p, i) => {
+      if (bizType === '법인사업자' && p.label.startsWith('베이직')) return; // 법인은 베이직 불가
       const opt = document.createElement('option');
       opt.value = i;
       opt.textContent = p.label;
@@ -324,6 +326,12 @@ export async function POST(req: Request) {
       const plan = PLAN_OPTIONS[planIndex];
       if (!plan) {
         return Response.json({ ok: false, error: "재계약 플랜을 선택해주세요." }, { status: 400 });
+      }
+      if (data.bizType === "법인사업자" && plan.label.startsWith("베이직")) {
+        return Response.json(
+          { ok: false, error: "법인사업자는 베이직 플랜으로 사업자등록이 불가능합니다. 스탠다드(법인) 이상 플랜을 선택해주세요." },
+          { status: 400 },
+        );
       }
       if (!signatureDataUrl.startsWith("data:")) {
         return Response.json({ ok: false, error: "서명을 입력해주세요." }, { status: 400 });

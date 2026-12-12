@@ -18,6 +18,7 @@ type ApplyPayload = {
   tenantAddress?: string;
   tenantEmail?: string;
   bizRegNo?: string;
+  bizType?: string;
   planLabel?: string;
   startDate?: string;
   endDate?: string;
@@ -58,6 +59,12 @@ export async function POST(req: Request) {
     if (!body.agreePaid || !body.agreePrivacy || !body.agreeDeposit || !body.agreePledge) {
       return NextResponse.json({ error: "필수 동의 항목에 모두 체크해주세요." }, { status: 400 });
     }
+    if (body.bizType === "법인사업자" && (body.planLabel || "").startsWith("베이직")) {
+      return NextResponse.json(
+        { error: "법인사업자는 베이직 플랜으로 사업자등록이 불가능합니다. 스탠다드(법인) 이상 플랜을 선택해주세요." },
+        { status: 400 },
+      );
+    }
     if (!verifyVerifiedToken(body.verifiedToken!, body.phone!)) {
       return NextResponse.json(
         { error: "휴대전화 본인확인이 완료되지 않았습니다. 인증번호를 다시 확인해주세요." },
@@ -94,6 +101,7 @@ export async function POST(req: Request) {
       address: body.tenantAddress || "",
       email: body.tenantEmail!,
       bizRegNo: body.bizRegNo || "",
+      bizType: body.bizType || "개인사업자",
       planLabel: body.planLabel || "",
       roomNo: "",
       startDate: body.startDate || "",

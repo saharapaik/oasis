@@ -269,6 +269,7 @@ export type RenewalPayload = {
   endDate: string;
   monthlyRent: number;
   roomNo: string;
+  bizType: string;
   which: string;
   exp: number;
 };
@@ -301,6 +302,7 @@ export type EndingSoonContract = {
   endDate: string;
   monthlyRent: number;
   roomNo: string;
+  bizType: string;
   which: string;
 };
 

@@ -66,6 +66,12 @@
     <div class="card">
       <h2>2. 희망 계약 조건</h2>
       <p class="hint">호실은 신청 확인 후 OASIS가 배정합니다.</p>
+      <label>사업자 유형</label>
+      <select id="bizType">
+        <option value="개인사업자">개인사업자 (예비창업자 포함)</option>
+        <option value="법인사업자">법인사업자</option>
+      </select>
+      <p class="hint" id="bizTypeHint" style="display:none;">법인사업자는 베이직 플랜으로 사업자등록이 불가능하여, 스탠다드(법인) 이상 플랜만 선택하실 수 있습니다.</p>
       <label>플랜 선택</label>
       <select id="planOption"></select>
       <div class="row2" style="margin-top:12px;">
@@ -212,12 +218,21 @@ const PLAN_OPTIONS = [
   { label: '프리미엄 · 3개월 계약 (월 41,000원)', months: 3, rent: 41000 },
   { label: '프리미엄 · 1개월 계약 (월 45,000원)', months: 1, rent: 45000 },
 ];
-PLAN_OPTIONS.forEach((p, i) => {
-  const opt = document.createElement('option');
-  opt.value = i;
-  opt.textContent = p.label;
-  $('planOption').appendChild(opt);
-});
+function populatePlanOptions(){
+  const bizType = $('bizType').value;
+  const sel = $('planOption');
+  sel.innerHTML = '';
+  PLAN_OPTIONS.forEach((p, i) => {
+    if (bizType === '법인사업자' && p.label.startsWith('베이직')) return; // 법인은 베이직으로 사업자등록 불가
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = p.label;
+    sel.appendChild(opt);
+  });
+  $('bizTypeHint').style.display = bizType === '법인사업자' ? 'block' : 'none';
+}
+$('bizType').addEventListener('change', () => { populatePlanOptions(); recalcEndDate(); });
+populatePlanOptions();
 
 function addMonthsMinusDay(startStr, months){
   if (!startStr) return '';
@@ -471,6 +486,7 @@ $('btnSubmit').addEventListener('click', async ()=>{
       tenantAddress: $('tenantAddress').value,
       tenantEmail: email,
       bizRegNo: $('bizRegNo').value,
+      bizType: $('bizType').value,
       planLabel,
       startDate: $('startDate').value,
       endDate: computedEndDate,
