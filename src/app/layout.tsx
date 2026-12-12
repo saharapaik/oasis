@@ -75,6 +75,20 @@ const openingHours = {
   closes: "23:59",
 };
 
+/**
+ * 검색결과에 사이트명이 "OASIS" 대신 "Vercel"로 뜨는 문제(*.vercel.app 공용 서브도메인 특유의
+ * 현상) 보조 완화용 — og:site_name·LocalBusiness.name 은 이미 있지만, 구글이 사이트명 판단에
+ * 쓰는 신호 중 하나인 WebSite 스키마가 없었다. 근본 해결은 커스텀 도메인 연결.
+ */
+const website = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "@id": SITE_URL + "/#website",
+  name: "OASIS",
+  alternateName: BIZ.name,
+  url: SITE_URL,
+};
+
 const localBusiness = {
   "@context": "https://schema.org",
   "@type": "LocalBusiness",
@@ -163,6 +177,7 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <head>
+        <JsonLd data={website} />
         <JsonLd data={localBusiness} />
         <link
           rel="stylesheet"
