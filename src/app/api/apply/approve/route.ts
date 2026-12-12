@@ -7,6 +7,7 @@ import {
   verifyApproveToken,
 } from "@/lib/apply";
 import { monthsBetween, renderMainDocsHtml, renderSubleaseHtml } from "@/lib/renderContractHtml";
+import { SITE_URL } from "@/lib/site";
 
 export const maxDuration = 60;
 
@@ -296,6 +297,8 @@ export async function POST(req: Request) {
       subject: `[OASIS] 비상주오피스 계약서 (${data.contractNo})`,
       html: `<p>${data.tenantName}님, OASIS 비상주오피스 계약이 승인되었습니다.</p>
         <p>첨부된 계약서와 전대동의서를 확인해주세요. 이용보증금은 계약 종료 후 퇴실 처리가 완료되면 등록하신 환급계좌로 반환됩니다.</p>
+        <p>📌 사업자등록증이 나오면 아래 링크에서 세금계산서를 신청해주세요 (이 메일을 보관해두시면 편합니다).<br>
+        <a href="${SITE_URL}/tax-invoice.html?contractNo=${encodeURIComponent(data.contractNo)}">${SITE_URL}/tax-invoice.html?contractNo=${encodeURIComponent(data.contractNo)}</a></p>
         <p>문의: 카카오톡 채널 또는 010-2356-8836</p>`,
       attachments: [
         { filename: `OASIS_계약서_${data.contractNo}.pdf`, content: Buffer.from(mainPdf) },
