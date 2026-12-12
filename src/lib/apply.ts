@@ -354,6 +354,7 @@ export type RenewApprovePayload = {
   currentEndDate: string;
   proposedEndDate: string;
   monthlyRent: number;
+  planLabel: string;
   roomNo: string;
   totalPaid: number;
   signatureUrl: string;
@@ -382,12 +383,18 @@ export function verifyRenewApproveToken(token: string): RenewApprovePayload | nu
 }
 
 /** 재계약이 담당자 승인으로 확정됐을 때: 종료일 갱신 + 알림/선택 기록 초기화. */
-export async function confirmRenewal(contractNo: string, newEndDate: string, totalPaid: number): Promise<void> {
+export async function confirmRenewal(
+  contractNo: string,
+  newEndDate: string,
+  totalPaid: number,
+  monthlyRent: number,
+  planLabel: string,
+): Promise<void> {
   const url = must("GAS_WEBHOOK_URL");
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "confirmRenewal", contractNo, newEndDate, totalPaid }),
+    body: JSON.stringify({ action: "confirmRenewal", contractNo, newEndDate, totalPaid, monthlyRent, planLabel }),
     redirect: "follow",
   });
   if (!res.ok) throw new Error(`재계약 확정 처리 실패: ${await res.text().catch(() => "")}`);

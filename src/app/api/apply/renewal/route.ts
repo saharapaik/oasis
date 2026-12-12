@@ -10,6 +10,27 @@ import { SITE_URL } from "@/lib/site";
 
 const OASIS_BANK_INFO = "KB국민은행 824201-00-092851 (예금주: 주식회사 사하라)";
 
+/**
+ * apply.html 의 PLAN_OPTIONS 와 반드시 같은 값으로 유지한다 — 재계약 시에도 플랜/기간을
+ * 새로 선택할 수 있어야 하므로 동일한 요금표를 그대로 복제해서 쓴다 (site.ts 쪽 OFFICE_PLANS
+ * 는 마케팅 문구용이라 바로 쓸 수 있는 {months, rent} 쌍이 아니라서 apply.html 과 같은 방식으로 둔다).
+ */
+const PLAN_OPTIONS = [
+  { label: "베이직 · 2년 계약 (월 15,000원)", months: 24, rent: 15000 },
+  { label: "베이직 · 1년 계약 (월 18,000원)", months: 12, rent: 18000 },
+  { label: "베이직 · 6개월 계약 (월 22,000원)", months: 6, rent: 22000 },
+  { label: "베이직 · 3개월 계약 (월 25,000원)", months: 3, rent: 25000 },
+  { label: "스탠다드(법인) · 2년 계약 (월 21,000원)", months: 24, rent: 21000 },
+  { label: "스탠다드(법인) · 1년 계약 (월 25,000원)", months: 12, rent: 25000 },
+  { label: "스탠다드(법인) · 6개월 계약 (월 29,000원)", months: 6, rent: 29000 },
+  { label: "스탠다드(법인) · 3개월 계약 (월 33,000원)", months: 3, rent: 33000 },
+  { label: "프리미엄 · 2년 계약 (월 30,000원)", months: 24, rent: 30000 },
+  { label: "프리미엄 · 1년 계약 (월 35,000원)", months: 12, rent: 35000 },
+  { label: "프리미엄 · 6개월 계약 (월 37,000원)", months: 6, rent: 37000 },
+  { label: "프리미엄 · 3개월 계약 (월 41,000원)", months: 3, rent: 41000 },
+  { label: "프리미엄 · 1개월 계약 (월 45,000원)", months: 1, rent: 45000 },
+];
+
 function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToken>) {
   if (!data) {
     return `<html><body style="font-family:sans-serif;text-align:center;padding:60px;">
@@ -73,13 +94,8 @@ function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToke
     </div>
 
     <form id="renewPanel">
-      <label>희망 재계약 기간</label>
-      <select id="months">
-        <option value="1">1개월 연장</option>
-        <option value="3" selected>3개월 연장</option>
-        <option value="6">6개월 연장</option>
-        <option value="12">12개월 연장</option>
-      </select>
+      <label>재계약 플랜</label>
+      <select id="planSel"></select>
       <div class="preview">새 종료일(희망) → <b id="proposedEndPreview"></b></div>
 
       <div class="pay-card">
@@ -116,13 +132,20 @@ function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToke
   <script>
     const token = ${JSON.stringify(token)};
     const endDate = ${JSON.stringify(data.endDate)};
-    const monthlyRent = ${data.monthlyRent};
+    const PLAN_OPTIONS = ${JSON.stringify(PLAN_OPTIONS)};
     const formBox = document.getElementById('formBox');
     const doneBox = document.getElementById('doneBox');
     const errBox = document.getElementById('errBox');
     const choiceBtns = document.getElementById('choiceBtns');
     const renewPanel = document.getElementById('renewPanel');
-    const monthsSel = document.getElementById('months');
+    const planSel = document.getElementById('planSel');
+
+    PLAN_OPTIONS.forEach((p, i) => {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.textContent = p.label;
+      planSel.appendChild(opt);
+    });
 
     function addDays(dateStr, days) {
       const d = new Date(dateStr + 'T00:00:00');
@@ -136,37 +159,31 @@ function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToke
       return d.toISOString().slice(0, 10);
     }
     function computeProposedEnd() {
+      const plan = PLAN_OPTIONS[planSel.value];
       const newStart = addDays(endDate, 1);
-      return addMonthsMinusDay(newStart, monthsSel.value);
+      return addMonthsMinusDay(newStart, plan.months);
     }
     function updatePreview() {
+      const plan = PLAN_OPTIONS[planSel.value];
       document.getElementById('proposedEndPreview').textContent = computeProposedEnd();
-      const amount = Math.round(monthlyRent * Number(monthsSel.value) * 1.1);
+      const amount = Math.round(plan.rent * plan.months * 1.1);
       document.getElementById('payAmount').textContent = amount.toLocaleString('ko-KR') + '원 (부가세 포함)';
     }
-    monthsSel.addEventListener('change', updatePreview);
+    planSel.addEventListener('change', updatePreview);
 
     function showErr(msg) {
       errBox.textContent = msg;
       errBox.style.display = 'block';
     }
 
-    document.getElementById('btnRenew').addEventListener('click', () => {
-      choiceBtns.style.display = 'none';
-      renewPanel.style.display = 'block';
-      updatePreview();
-    });
-
-    document.getElementById('btnBack').addEventListener('click', () => {
-      renewPanel.style.display = 'none';
-      choiceBtns.style.display = 'flex';
-    });
-
-    // 서명 패드 (apply.html 과 동일 방식)
+    // 서명 패드 (apply.html 과 동일 방식). renewPanel 이 display:none 인 동안은
+    // getBoundingClientRect() 가 0을 반환해 캔버스가 0x0 으로 고정되는 문제가 있어,
+    // 패널이 실제로 보일 때(버튼 클릭 시) 다시 리사이즈한다.
     const canvas = document.getElementById('sigPad');
     const ctx = canvas.getContext('2d');
     function resizeCanvas() {
       const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
       canvas.width = rect.width * 2;
       canvas.height = rect.height * 2;
       ctx.scale(2, 2);
@@ -175,7 +192,6 @@ function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToke
       ctx.lineJoin = 'round';
       ctx.strokeStyle = '#1a1a1a';
     }
-    resizeCanvas();
     let drawing = false;
     function pos(e) {
       const rect = canvas.getBoundingClientRect();
@@ -197,6 +213,18 @@ function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToke
       return canvas.toDataURL() === blank.toDataURL();
     }
 
+    document.getElementById('btnRenew').addEventListener('click', () => {
+      choiceBtns.style.display = 'none';
+      renewPanel.style.display = 'block';
+      resizeCanvas();
+      updatePreview();
+    });
+
+    document.getElementById('btnBack').addEventListener('click', () => {
+      renewPanel.style.display = 'none';
+      choiceBtns.style.display = 'flex';
+    });
+
     document.getElementById('renewPanel').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!document.getElementById('paidChecked').checked) { showErr('입금 완료 체크박스를 확인해주세요.'); return; }
@@ -211,8 +239,7 @@ function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToke
           body: JSON.stringify({
             token,
             choice: '재계약',
-            desiredMonths: Number(monthsSel.value),
-            proposedEndDate: computeProposedEnd(),
+            planIndex: Number(planSel.value),
             signatureDataUrl: canvas.toDataURL('image/png'),
           }),
         });
@@ -292,20 +319,26 @@ export async function POST(req: Request) {
 
   try {
     if (choice === "재계약") {
-      const desiredMonths = Number(body?.desiredMonths || 0);
-      const proposedEndDate = String(body?.proposedEndDate || "");
+      const planIndex = Number(body?.planIndex);
       const signatureDataUrl = String(body?.signatureDataUrl || "");
-      if (!desiredMonths || !proposedEndDate) {
-        return Response.json({ ok: false, error: "재계약 기간을 선택해주세요." }, { status: 400 });
+      const plan = PLAN_OPTIONS[planIndex];
+      if (!plan) {
+        return Response.json({ ok: false, error: "재계약 플랜을 선택해주세요." }, { status: 400 });
       }
       if (!signatureDataUrl.startsWith("data:")) {
         return Response.json({ ok: false, error: "서명을 입력해주세요." }, { status: 400 });
       }
-      // 금액은 클라이언트 입력을 신뢰하지 않고, 토큰에 담긴(서버가 서명 시 확정한) monthlyRent로 서버가 직접 계산한다.
-      const totalPaid = Math.round(data.monthlyRent * desiredMonths * 1.1);
+      // 금액·기간·종료일은 클라이언트 입력을 신뢰하지 않고, 서버가 가진 PLAN_OPTIONS 로 직접 계산한다.
+      const newStart = new Date(data.endDate + "T00:00:00");
+      newStart.setDate(newStart.getDate() + 1);
+      const proposedEnd = new Date(newStart);
+      proposedEnd.setMonth(proposedEnd.getMonth() + plan.months);
+      proposedEnd.setDate(proposedEnd.getDate() - 1);
+      const proposedEndDate = proposedEnd.toISOString().slice(0, 10);
+      const totalPaid = Math.round(plan.rent * plan.months * 1.1);
 
       const { signatureUrl } = await recordRenewalChoice(data.contractNo, choice, {
-        desiredMonths,
+        desiredMonths: plan.months,
         proposedEndDate,
         totalPaid,
         signatureDataUrl,
@@ -318,7 +351,8 @@ export async function POST(req: Request) {
           tenantEmail: data.tenantEmail,
           currentEndDate: data.endDate,
           proposedEndDate,
-          monthlyRent: data.monthlyRent,
+          monthlyRent: plan.rent,
+          planLabel: plan.label,
           roomNo: data.roomNo,
           totalPaid,
           signatureUrl: signatureUrl || "",
@@ -328,7 +362,7 @@ export async function POST(req: Request) {
       const approveUrl = `${SITE_URL}/api/apply/renew-approve?token=${encodeURIComponent(approveToken)}`;
 
       await sendTelegramMessage(
-        `<b>[재계약 요청] ${data.contractNo}</b>\n성명: ${data.tenantName}\n현재 종료일: ${data.endDate}\n희망: +${desiredMonths}개월 → ${proposedEndDate}\n💰 신고 입금액: ${totalPaid.toLocaleString("ko-KR")}원\n\n승인: ${approveUrl}`,
+        `<b>[재계약 요청] ${data.contractNo}</b>\n성명: ${data.tenantName}\n현재 종료일: ${data.endDate}\n플랜: ${plan.label}\n새 종료일(희망): ${proposedEndDate}\n💰 신고 입금액: ${totalPaid.toLocaleString("ko-KR")}원\n\n승인: ${approveUrl}`,
       );
 
       return Response.json({ ok: true, choice });

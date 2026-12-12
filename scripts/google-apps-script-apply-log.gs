@@ -225,6 +225,8 @@ function confirmRenewal_(sheet, data) {
   };
   set_("희망종료일", data.newEndDate);
   set_("상태", "계약서 발송완료");
+  if (data.monthlyRent !== undefined) set_("희망월세", data.monthlyRent);
+  if (data.planLabel !== undefined) set_("선택플랜", data.planLabel);
   if (data.totalPaid !== undefined) {
     set_("입금확인", `${Number(data.totalPaid).toLocaleString()}원 확인(담당자, 재계약)`);
   }

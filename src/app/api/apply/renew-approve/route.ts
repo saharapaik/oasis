@@ -57,6 +57,7 @@ function pageHtml(token: string, data: ReturnType<typeof verifyRenewApproveToken
       <tr><th>이메일</th><td>${data.tenantEmail}</td></tr>
       <tr><th>현재 종료일</th><td>${data.currentEndDate}</td></tr>
       <tr><th>희망 종료일</th><td>${data.proposedEndDate}</td></tr>
+      <tr><th>플랜</th><td>${data.planLabel}</td></tr>
       <tr class="paid-row"><th>💰 신고 입금액</th><td>${data.totalPaid.toLocaleString("ko-KR")}원</td></tr>
     </table>
     <form id="step1Form">
@@ -248,7 +249,7 @@ export async function POST(req: Request) {
       attachments: [{ filename: `OASIS_연장계약서_${data.contractNo}.pdf`, content: Buffer.from(pdf) }],
     });
 
-    await confirmRenewal(data.contractNo, finalEndDate, data.totalPaid);
+    await confirmRenewal(data.contractNo, finalEndDate, data.totalPaid, data.monthlyRent, data.planLabel);
 
     return Response.json({ ok: true, email: data.tenantEmail, finalEndDate });
   } catch (err) {
