@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { sendTelegramMessage } from "@/lib/apply";
+import { sendTelegramMessage, signTaxInvoiceApproveToken } from "@/lib/apply";
+import { SITE_URL } from "@/lib/site";
 
 type Payload = {
   contractNo?: string;
@@ -55,6 +56,12 @@ export async function POST(req: Request) {
     }
     const result = (await res.json().catch(() => ({}))) as { fileUrl?: string };
 
+    const approveToken = signTaxInvoiceApproveToken(
+      { contractNo: body.contractNo!, companyName: body.companyName!, email: body.email! },
+      30 * 24 * 60 * 60 * 1000,
+    );
+    const approveUrl = `${SITE_URL}/api/tax-invoice/approve?token=${encodeURIComponent(approveToken)}`;
+
     await sendTelegramMessage(
       [
         `<b>[세금계산서 신청] ${body.contractNo}</b>`,
@@ -63,6 +70,7 @@ export async function POST(req: Request) {
         `사업자등록번호: ${body.bizRegNo}`,
         `이메일: ${body.email}`,
         result.fileUrl ? `사업자등록증: ${result.fileUrl}` : "",
+        `\n발급완료 처리: ${approveUrl}`,
       ]
         .filter(Boolean)
         .join("\n"),

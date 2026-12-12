@@ -53,6 +53,25 @@ function saveCertFile_(dataUrl, contractNo) {
   return file.getUrl();
 }
 
+function findRowByContractNo_(sheet, contractNo) {
+  const values = sheet.getDataRange().getValues();
+  const header = values[0] || [];
+  const col = header.indexOf("계약번호");
+  for (let i = 1; i < values.length; i++) {
+    if (values[i][col] === contractNo) return i + 1;
+  }
+  return -1;
+}
+
+function updateStatus_(sheet, data) {
+  const header = sheet.getDataRange().getValues()[0] || [];
+  const row = findRowByContractNo_(sheet, data.contractNo);
+  if (row === -1) return { ok: false, error: "계약번호를 찾을 수 없습니다: " + data.contractNo };
+  const col = header.indexOf("상태");
+  if (col >= 0) sheet.getRange(row, col + 1).setValue(data.status);
+  return { ok: true };
+}
+
 function doPost(e) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
@@ -61,6 +80,11 @@ function doPost(e) {
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(COLUMNS.map((c) => c.label));
     sheet.setFrozenRows(1);
+  }
+
+  if (data.action === "updateStatus") {
+    const result = updateStatus_(sheet, data);
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
   }
 
   const fileUrl = data.bizCertDataUrl ? saveCertFile_(data.bizCertDataUrl, data.contractNo || "미상") : "";

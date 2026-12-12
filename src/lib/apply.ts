@@ -326,15 +326,204 @@ export async function markReminderSent(contractNo: string, which: string): Promi
 }
 
 /** 임차인이 재계약/만료확인 중 선택한 결과를 구글시트에 기록한다. */
-export async function recordRenewalChoice(contractNo: string, choice: string): Promise<void> {
+export async function recordRenewalChoice(
+  contractNo: string,
+  choice: string,
+  extra?: { desiredMonths?: number; proposedEndDate?: string },
+): Promise<void> {
   const url = must("GAS_WEBHOOK_URL");
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "recordRenewalChoice", contractNo, choice }),
+    body: JSON.stringify({ action: "recordRenewalChoice", contractNo, choice, ...extra }),
     redirect: "follow",
   });
   if (!res.ok) throw new Error(`갱신선택 기록 실패: ${await res.text().catch(() => "")}`);
+}
+
+export type RenewApprovePayload = {
+  contractNo: string;
+  tenantName: string;
+  tenantEmail: string;
+  currentEndDate: string;
+  proposedEndDate: string;
+  exp: number;
+};
+
+/** 재계약 승인 링크 토큰 — 임차인이 희망기간을 제출한 뒤 담당자가 확정할 때 쓴다. */
+export function signRenewApproveToken(data: Omit<RenewApprovePayload, "exp">, ttlMs: number): string {
+  const payload: RenewApprovePayload = { ...data, exp: Date.now() + ttlMs };
+  const body = b64url(JSON.stringify(payload));
+  const sig = hmac(body);
+  return `${body}.${sig}`;
+}
+
+export function verifyRenewApproveToken(token: string): RenewApprovePayload | null {
+  const [body, sig] = (token || "").split(".");
+  if (!body || !sig) return null;
+  if (hmac(body) !== sig) return null;
+  try {
+    const payload = JSON.parse(fromB64url(body)) as RenewApprovePayload;
+    if (Date.now() > payload.exp) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+/** 재계약이 담당자 승인으로 확정됐을 때: 종료일 갱신 + 알림/선택 기록 초기화. */
+export async function confirmRenewal(contractNo: string, newEndDate: string): Promise<void> {
+  const url = must("GAS_WEBHOOK_URL");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "confirmRenewal", contractNo, newEndDate }),
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`재계약 확정 처리 실패: ${await res.text().catch(() => "")}`);
+}
+
+export type MoveoutPayload = {
+  contractNo: string;
+  tenantName: string;
+  tenantEmail: string;
+  endDate: string;
+  exp: number;
+};
+
+/** 퇴실 절차(사업자등록 이전/폐업 증빙 업로드) 링크 토큰. */
+export function signMoveoutToken(data: Omit<MoveoutPayload, "exp">, ttlMs: number): string {
+  const payload: MoveoutPayload = { ...data, exp: Date.now() + ttlMs };
+  const body = b64url(JSON.stringify(payload));
+  const sig = hmac(body);
+  return `${body}.${sig}`;
+}
+
+export function verifyMoveoutToken(token: string): MoveoutPayload | null {
+  const [body, sig] = (token || "").split(".");
+  if (!body || !sig) return null;
+  if (hmac(body) !== sig) return null;
+  try {
+    const payload = JSON.parse(fromB64url(body)) as MoveoutPayload;
+    if (Date.now() > payload.exp) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+export type MoveoutProofResult = {
+  ok: boolean;
+  error?: string;
+  fileUrl?: string;
+  delayDays?: number;
+  penalty?: number;
+  interest?: number;
+  refundAmount?: number;
+  refundBank?: string;
+  refundAccountNo?: string;
+  depositorName?: string;
+  tenantName?: string;
+  tenantEmail?: string;
+};
+
+/** 임차인이 업로드한 사업자등록 이전/폐업 증빙을 저장하고, 지연일수·지연손해금·지연이자를 서버에서 자동계산한다. */
+export async function submitMoveoutProof(contractNo: string, proofDataUrl: string): Promise<MoveoutProofResult> {
+  const url = must("GAS_WEBHOOK_URL");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "submitMoveoutProof", contractNo, proofDataUrl }),
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`이전증빙 제출 실패: ${await res.text().catch(() => "")}`);
+  return (await res.json()) as MoveoutProofResult;
+}
+
+export type DepositApprovePayload = {
+  contractNo: string;
+  tenantName: string;
+  tenantEmail: string;
+  refundBank: string;
+  refundAccountNo: string;
+  depositorName: string;
+  penalty: number;
+  interest: number;
+  refundAmount: number;
+  exp: number;
+};
+
+/** 보증금 반환 처리 승인 링크 토큰 — 담당자가 실제 이체 후 "반환완료"를 확정할 때 쓴다. */
+export function signDepositApproveToken(data: Omit<DepositApprovePayload, "exp">, ttlMs: number): string {
+  const payload: DepositApprovePayload = { ...data, exp: Date.now() + ttlMs };
+  const body = b64url(JSON.stringify(payload));
+  const sig = hmac(body);
+  return `${body}.${sig}`;
+}
+
+export function verifyDepositApproveToken(token: string): DepositApprovePayload | null {
+  const [body, sig] = (token || "").split(".");
+  if (!body || !sig) return null;
+  if (hmac(body) !== sig) return null;
+  try {
+    const payload = JSON.parse(fromB64url(body)) as DepositApprovePayload;
+    if (Date.now() > payload.exp) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+/** 보증금 반환이 완료 처리됐을 때: 반환일/계약종료처리일 기록 + 상태를 계약종료로 전환. */
+export async function returnDeposit(contractNo: string, returnedAt: string): Promise<void> {
+  const url = must("GAS_WEBHOOK_URL");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "returnDeposit", contractNo, returnedAt }),
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`보증금 반환 처리 실패: ${await res.text().catch(() => "")}`);
+}
+
+export type TaxInvoiceApprovePayload = {
+  contractNo: string;
+  companyName: string;
+  email: string;
+  exp: number;
+};
+
+/** 세금계산서 발급완료 승인 링크 토큰. */
+export function signTaxInvoiceApproveToken(data: Omit<TaxInvoiceApprovePayload, "exp">, ttlMs: number): string {
+  const payload: TaxInvoiceApprovePayload = { ...data, exp: Date.now() + ttlMs };
+  const body = b64url(JSON.stringify(payload));
+  const sig = hmac(body);
+  return `${body}.${sig}`;
+}
+
+export function verifyTaxInvoiceApproveToken(token: string): TaxInvoiceApprovePayload | null {
+  const [body, sig] = (token || "").split(".");
+  if (!body || !sig) return null;
+  if (hmac(body) !== sig) return null;
+  try {
+    const payload = JSON.parse(fromB64url(body)) as TaxInvoiceApprovePayload;
+    if (Date.now() > payload.exp) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+/** 세금계산서 발급을 완료 처리했을 때 상태를 갱신한다 (TAX_INVOICE_GAS_URL 시트). */
+export async function updateTaxInvoiceStatus(contractNo: string, status: string): Promise<void> {
+  const url = must("TAX_INVOICE_GAS_URL");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "updateStatus", contractNo, status }),
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`세금계산서 상태 갱신 실패: ${await res.text().catch(() => "")}`);
 }
 
 /** Google Drive "/file/d/<id>/view" 링크를 바이트를 직접 내려주는 다운로드 링크로 바꾼다. */

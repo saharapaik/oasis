@@ -49,6 +49,8 @@ const COLUMNS = [
   { key: "reminder3At", label: "3일전알림" },
   { key: "renewalChoice", label: "갱신선택" }, // "재계약" | "계약만료" — recordRenewalChoice 가 채움
   { key: "renewalChoiceAt", label: "선택일시" },
+  { key: "desiredMonths", label: "재계약희망개월수" },
+  { key: "proposedEndDate", label: "재계약희망종료일" },
   { key: "proofSubmittedAt", label: "사업자이전증빙제출일" }, // 메뉴 "이전증빙 확인 처리" 가 채움
   { key: "delayDays", label: "지연일수" },
   { key: "penaltyAmount", label: "지연손해금(차감액)" },
@@ -184,11 +186,97 @@ function recordRenewalChoice_(sheet, data) {
     선택일시: new Date().toISOString(),
     상태: RENEWAL_STATUS_BY_CHOICE[data.choice],
   };
+  if (data.desiredMonths !== undefined) updates["재계약희망개월수"] = data.desiredMonths;
+  if (data.proposedEndDate !== undefined) updates["재계약희망종료일"] = data.proposedEndDate;
   Object.keys(updates).forEach((label) => {
     if (updates[label] === undefined) return;
     const col = header.indexOf(label);
     if (col >= 0) sheet.getRange(row, col + 1).setValue(updates[label]);
   });
+  return { ok: true };
+}
+
+/** 임차인이 제출한 재계약 희망기간을 담당자가 승인·확정했을 때: 종료일 갱신 + 알림/선택 기록 초기화. */
+function confirmRenewal_(sheet, data) {
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const row = findRowByContractNo_(sheet, data.contractNo);
+  if (row === -1) return { ok: false, error: "계약번호를 찾을 수 없습니다: " + data.contractNo };
+  const set_ = (label, value) => {
+    const col = header.indexOf(label);
+    if (col >= 0) sheet.getRange(row, col + 1).setValue(value);
+  };
+  set_("희망종료일", data.newEndDate);
+  set_("상태", "계약서 발송완료");
+  set_("10일전알림", "");
+  set_("3일전알림", "");
+  set_("갱신선택", "");
+  set_("선택일시", "");
+  set_("재계약희망개월수", "");
+  set_("재계약희망종료일", "");
+  return { ok: true };
+}
+
+/** 임차인이 웹에서 업로드한 사업자등록 이전/폐업 증빙을 저장하고, 제10조 기준 지연손해금을 자동계산한다. */
+function submitMoveoutProof_(sheet, data) {
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const row = findRowByContractNo_(sheet, data.contractNo);
+  if (row === -1) return { ok: false, error: "계약번호를 찾을 수 없습니다: " + data.contractNo };
+
+  const endDateStr = sheet.getRange(row, header.indexOf("희망종료일") + 1).getValue();
+  const endDate = parseDate_(endDateStr);
+  if (!endDate) return { ok: false, error: "희망종료일을 읽을 수 없습니다." };
+
+  const fileUrl = saveImageFile_(data.proofDataUrl, `${data.contractNo}_이전증빙`);
+  const submittedDate = new Date();
+  const submittedStr = Utilities.formatDate(submittedDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
+
+  const totalDelay = Math.max(0, daysBetween_(endDate, submittedDate));
+  let delayDays = 0, penalty = 0, interest = 0;
+  if (totalDelay > 7) {
+    delayDays = totalDelay;
+    const raw = Math.round((50000 / 30) * delayDays);
+    penalty = Math.min(50000, raw);
+    interest = Math.max(0, raw - 50000);
+  }
+
+  const set_ = (label, value) => {
+    const col = header.indexOf(label);
+    if (col >= 0) sheet.getRange(row, col + 1).setValue(value);
+  };
+  set_("사업자이전증빙제출일", submittedStr);
+  set_("지연일수", delayDays);
+  set_("지연손해금(차감액)", penalty);
+  set_("지연이자(초과청구액)", interest);
+  set_("상태", "사업자등록 이전증빙 확인완료");
+
+  return {
+    ok: true,
+    fileUrl,
+    delayDays,
+    penalty,
+    interest,
+    refundAmount: 50000 - penalty,
+    refundBank: sheet.getRange(row, header.indexOf("환급은행") + 1).getValue(),
+    refundAccountNo: sheet.getRange(row, header.indexOf("환급계좌번호") + 1).getValue(),
+    depositorName: sheet.getRange(row, header.indexOf("예금주") + 1).getValue(),
+    tenantName: sheet.getRange(row, header.indexOf("성명") + 1).getValue(),
+    tenantEmail: sheet.getRange(row, header.indexOf("이메일") + 1).getValue(),
+  };
+}
+
+/** 담당자가 실제 보증금 이체를 마치고 "반환완료"를 확정했을 때: 반환일 기록 + 계약종료 상태로 전환. */
+function returnDeposit_(sheet, data) {
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const row = findRowByContractNo_(sheet, data.contractNo);
+  if (row === -1) return { ok: false, error: "계약번호를 찾을 수 없습니다: " + data.contractNo };
+  const returnedStr = data.returnedAt || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const set_ = (label, value) => {
+    const col = header.indexOf(label);
+    if (col >= 0) sheet.getRange(row, col + 1).setValue(value);
+  };
+  set_("보증금반환일", returnedStr);
+  set_("계약종료처리일", returnedStr);
+  set_("상태", "계약종료(완료)");
   return { ok: true };
 }
 
@@ -365,6 +453,18 @@ function doPost(e) {
   }
   if (data.action === "recordRenewalChoice") {
     const result = recordRenewalChoice_(sheet, data);
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (data.action === "confirmRenewal") {
+    const result = confirmRenewal_(sheet, data);
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (data.action === "submitMoveoutProof") {
+    const result = submitMoveoutProof_(sheet, data);
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (data.action === "returnDeposit") {
+    const result = returnDeposit_(sheet, data);
     return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
   }
 
