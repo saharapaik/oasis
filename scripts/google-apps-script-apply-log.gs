@@ -529,3 +529,24 @@ function doGet() {
 function _forceAuth() {
   getOrCreateFolder_(DRIVE_FOLDER_NAME);
 }
+
+/**
+ * 1회용 정리 함수 — 과거 위치기반 저장 버그로 생긴 미사용/레거시 컬럼을 삭제한다
+ * (예: "희망호실" — COLUMNS에 없는 더미 컬럼, 라벨이 비어있는 빈 칸들).
+ * 모든 읽기/쓰기가 라벨 기반이라 삭제해도 안전하며, 다시 실행해도 안전하다(이미 없으면 아무 일도 안 함).
+ * 편집기 상단 드롭다운에서 이 함수(_cleanupLegacyColumns)를 선택하고 ▶ 실행.
+ */
+function _cleanupLegacyColumns() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const knownLabels = COLUMNS.map((c) => c.label);
+  const removed = [];
+  for (let col = header.length; col >= 1; col--) {
+    const label = header[col - 1];
+    if (knownLabels.indexOf(label) === -1) {
+      removed.push(label || "(빈 헤더)");
+      sheet.deleteColumn(col);
+    }
+  }
+  Logger.log("삭제된 컬럼: " + removed.join(", "));
+}
