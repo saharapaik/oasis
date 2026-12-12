@@ -33,7 +33,7 @@ function fmtDateK(iso: string): string {
   return `${y}년 ${Number(m)}월 ${Number(d)}일`;
 }
 
-function monthsBetween(start: string, end: string): number {
+export function monthsBetween(start: string, end: string): number {
   const a = new Date(start + "T00:00:00");
   const b = new Date(end + "T00:00:00");
   let months = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());

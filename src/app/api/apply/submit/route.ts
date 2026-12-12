@@ -155,6 +155,7 @@ export async function POST(req: Request) {
         refundAccountNo: body.refundAccountNo!,
         depositorName: body.depositorName!,
         totalPaid: body.totalPaid || 0,
+        couponDiscount,
         idPhotoUrl,
         signatureUrl,
       },
