@@ -20,6 +20,78 @@
  */
 
 const DRIVE_FOLDER_NAME = "OASIS 비대면신청 첨부파일";
+const COUPON_SHEET_NAME = "쿠폰";
+
+/** 신청대장(메인) 시트를 항상 같은 탭으로 가리킨다. "쿠폰" 탭을 추가한 뒤로는
+ *  getActiveSheet() 를 쓰면(마지막으로 보던 탭이 "쿠폰"이면) 신청 데이터가
+ *  엉뚱한 탭에 쓰일 위험이 있어, 위치가 고정된 첫 번째 탭을 메인 시트로 삼는다. */
+function getMainSheet_() {
+  return SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+}
+
+const COUPON_COLUMNS = [
+  { key: "code", label: "쿠폰코드" },
+  { key: "discount", label: "할인액" },
+  { key: "issuedAt", label: "발급일시" },
+  { key: "note", label: "비고" },
+  { key: "used", label: "사용여부" },
+  { key: "usedContractNo", label: "사용계약번호" },
+  { key: "usedAt", label: "사용일시" },
+];
+
+function getCouponSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(COUPON_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(COUPON_SHEET_NAME);
+    sheet.appendRow(COUPON_COLUMNS.map((c) => c.label));
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function findCouponRow_(sheet, code) {
+  const values = sheet.getDataRange().getValues();
+  const header = values[0] || [];
+  const col = header.indexOf("쿠폰코드");
+  const norm = String(code || "").trim().toUpperCase();
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][col] || "").trim().toUpperCase() === norm) return i + 1; // 1-based
+  }
+  return -1;
+}
+
+/** 쿠폰 코드가 유효하고(존재 + 미사용) 할인액을 얼마인지만 확인한다 — 소비(사용처리)는 하지 않는다. */
+function validateCoupon_(data) {
+  const sheet = getCouponSheet_();
+  const row = findCouponRow_(sheet, data.code);
+  if (row === -1) return { ok: false, error: "존재하지 않는 쿠폰 코드입니다." };
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const get_ = (label) => sheet.getRange(row, header.indexOf(label) + 1).getValue();
+  if (get_("사용여부")) return { ok: false, error: "이미 사용된 쿠폰입니다." };
+  const discount = Number(get_("할인액")) || 0;
+  return { ok: true, discount };
+}
+
+/** 신청 제출 시점에 쿠폰을 실제로 소비(사용처리) 한다 — 동시에 같은 코드가 다시 쓰이지 않도록
+ *  여기서 한 번 더 미사용 여부를 확인하고(이중 검증), 사용 처리까지 한 번에 한다. */
+function useCoupon_(data) {
+  const sheet = getCouponSheet_();
+  const row = findCouponRow_(sheet, data.code);
+  if (row === -1) return { ok: false, error: "존재하지 않는 쿠폰 코드입니다." };
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const get_ = (label) => sheet.getRange(row, header.indexOf(label) + 1).getValue();
+  const set_ = (label, value) => {
+    const col = header.indexOf(label);
+    if (col >= 0) sheet.getRange(row, col + 1).setValue(value);
+  };
+  if (get_("사용여부")) return { ok: false, error: "이미 사용된 쿠폰입니다." };
+  const discount = Number(get_("할인액")) || 0;
+  set_("사용여부", "사용됨");
+  set_("사용계약번호", data.contractNo || "");
+  set_("사용일시", formatKstDateTime_(new Date()));
+  return { ok: true, discount };
+}
 
 const COLUMNS = [
   { key: "receivedAt", label: "접수일시" },
@@ -41,6 +113,8 @@ const COLUMNS = [
   { key: "accountNo", label: "환급계좌번호" },
   { key: "depositor", label: "예금주" },
   { key: "totalPaid", label: "입금신고액" },
+  { key: "couponCode", label: "쿠폰코드" },
+  { key: "couponDiscount", label: "쿠폰할인액" },
   { key: "nameMatch", label: "예금주일치" },
   { key: "smsVerified", label: "SMS본인확인" },
   { key: "idPhotoUrl", label: "신분증사본" },
@@ -314,14 +388,42 @@ function returnDeposit_(sheet, data) {
  * ====================================================================== */
 
 function onOpen() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-  ensureHeader_(sheet);
+  ensureHeader_(getMainSheet_());
   SpreadsheetApp.getUi()
     .createMenu("OASIS 관리")
     .addItem("① 재계약 처리 (선택한 행)", "menuProcessRenewal_")
     .addItem("② 사업자등록 이전증빙 확인 (선택한 행)", "menuConfirmProof_")
     .addItem("③ 보증금 반환·계약종료 처리 (선택한 행)", "menuReturnDeposit_")
+    .addItem("④ 쿠폰 발급", "menuIssueCoupon_")
     .addToUi();
+}
+
+/** ④ 쿠폰 발급 — 할인액을 입력받아 랜덤 코드를 생성하고 "쿠폰" 탭에 기록한다. */
+function menuIssueCoupon_() {
+  const ui = SpreadsheetApp.getUi();
+  try {
+    const resp = ui.prompt("쿠폰 발급", "할인액을 입력하세요 (원, 숫자만)", ui.ButtonSet.OK_CANCEL);
+    if (resp.getSelectedButton() !== ui.Button.OK) return;
+    const discount = Number(resp.getResponseText().trim());
+    if (!discount || discount <= 0) {
+      ui.alert("올바른 할인액을 입력해주세요.");
+      return;
+    }
+    const noteResp = ui.prompt("쿠폰 발급", "비고(발급 대상/사유 — 선택, 비워도 됨)", ui.ButtonSet.OK_CANCEL);
+    if (noteResp.getSelectedButton() !== ui.Button.OK) return;
+    const note = noteResp.getResponseText().trim();
+
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 혼동되는 0/O, 1/I 제외
+    let code = "";
+    for (let i = 0; i < 8; i++) code += chars[Math.floor(Math.random() * chars.length)];
+
+    const sheet = getCouponSheet_();
+    sheet.appendRow([code, discount, formatKstDateTime_(new Date()), note, "", "", ""]);
+
+    ui.alert("쿠폰 발급 완료\n\n코드: " + code + "\n할인액: " + discount.toLocaleString() + "원\n\n이 코드를 고객에게 전달해주세요.");
+  } catch (err) {
+    ui.alert("오류: " + err.message);
+  }
 }
 
 function getSelectedRow_() {
@@ -469,7 +571,7 @@ function menuReturnDeposit_() {
 }
 
 function doPost(e) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  const sheet = getMainSheet_();
   // V8 런타임은 e.postData.contents 를 이미 올바른 UTF-8 문자열로 준다.
   const data = JSON.parse(e.postData.contents);
   ensureHeader_(sheet);
@@ -500,6 +602,14 @@ function doPost(e) {
   }
   if (data.action === "returnDeposit") {
     const result = returnDeposit_(sheet, data);
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (data.action === "validateCoupon") {
+    const result = validateCoupon_(data);
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (data.action === "useCoupon") {
+    const result = useCoupon_(data);
     return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
   }
 
@@ -549,7 +659,7 @@ function _forceAuth() {
  * 편집기 상단 드롭다운에서 이 함수(_cleanupLegacyColumns)를 선택하고 ▶ 실행.
  */
 function _cleanupLegacyColumns() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  const sheet = getMainSheet_();
   const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   const knownLabels = COLUMNS.map((c) => c.label);
   const removed = [];

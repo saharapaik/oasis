@@ -100,8 +100,18 @@
 
     <div class="card">
       <h2>4. 입금 안내 및 확인</h2>
-      <div style="background:#F5F1E8;border-radius:10px;padding:14px;font-size:14px;">
-        <div>임대료 합계(부가세 포함): <b id="payRentDisplay">플랜을 먼저 선택하세요</b></div>
+      <label>쿠폰 코드 (있는 경우만 입력)</label>
+      <div class="row2">
+        <input type="text" id="couponCode" placeholder="쿠폰 코드" style="flex:3;text-transform:uppercase;">
+        <button type="button" class="btn-ghost" id="btnApplyCoupon" style="flex:1;">적용</button>
+      </div>
+      <div class="hint" id="couponStatus"></div>
+      <div style="background:#F5F1E8;border-radius:10px;padding:14px;font-size:14px;margin-top:10px;">
+        <div>임대료 합계(부가세 전): <b id="payLumpDisplay">플랜을 먼저 선택하세요</b></div>
+        <div id="couponLine" style="display:none;color:#B45309;">쿠폰 할인: -<b id="couponDiscountDisplay"></b></div>
+        <div>할인 후 임대료(부가세 전): <b id="payDiscountedLumpDisplay"></b></div>
+        <div>부가가치세(10%): <b id="payVatDisplay"></b></div>
+        <div>임대료 합계(부가세 포함): <b id="payRentDisplay"></b></div>
         <div>이용보증금: <b id="payDepositDisplay"></b></div>
         <div style="margin-top:6px;font-size:17px;">총 입금액: <b id="payTotalDisplay" style="color:#5D4E37;"></b></div>
       </div>
@@ -282,16 +292,59 @@ function recalcEndDate(){
   recalcPayment();
 }
 
+let appliedCouponCode = '';
+let appliedCouponDiscount = 0;
+
 function recalcPayment(){
   const plan = PLAN_OPTIONS[$('planOption').value];
   const lump = plan.rent * plan.months;
-  const rentWithVat = Math.round(lump * 1.1);
+  const discountedLump = Math.max(0, lump - appliedCouponDiscount);
+  const vat = Math.round(discountedLump * 0.1);
+  const rentWithVat = discountedLump + vat;
   computedTotal = rentWithVat + OFFICE_DEPOSIT;
-  $('payRentDisplay').textContent = `${rentWithVat.toLocaleString('ko-KR')}원 (${plan.months}개월×${plan.rent.toLocaleString('ko-KR')}원 + 부가세 10%)`;
+
+  $('payLumpDisplay').textContent = `${lump.toLocaleString('ko-KR')}원 (${plan.months}개월×${plan.rent.toLocaleString('ko-KR')}원)`;
+  if (appliedCouponDiscount > 0) {
+    $('couponLine').style.display = 'block';
+    $('couponDiscountDisplay').textContent = `${appliedCouponDiscount.toLocaleString('ko-KR')}원`;
+  } else {
+    $('couponLine').style.display = 'none';
+  }
+  $('payDiscountedLumpDisplay').textContent = `${discountedLump.toLocaleString('ko-KR')}원`;
+  $('payVatDisplay').textContent = `${vat.toLocaleString('ko-KR')}원`;
+  $('payRentDisplay').textContent = `${rentWithVat.toLocaleString('ko-KR')}원`;
   $('payDepositDisplay').textContent = `${OFFICE_DEPOSIT.toLocaleString('ko-KR')}원 (부가세 없음, 퇴실 처리 후 환급)`;
   $('payTotalDisplay').textContent = `${computedTotal.toLocaleString('ko-KR')}원`;
   updateConfirmSummary();
 }
+
+$('btnApplyCoupon').addEventListener('click', async () => {
+  const code = $('couponCode').value.trim().toUpperCase();
+  if (!code) { $('couponStatus').textContent = '쿠폰 코드를 입력해주세요.'; $('couponStatus').className = 'hint warn'; return; }
+  $('btnApplyCoupon').disabled = true;
+  try {
+    const res = await fetch('/api/apply/coupon/validate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+    const data = await res.json();
+    if (res.ok && data.ok) {
+      appliedCouponCode = code;
+      appliedCouponDiscount = data.discount || 0;
+      $('couponStatus').textContent = `쿠폰이 적용되었습니다 (-${appliedCouponDiscount.toLocaleString('ko-KR')}원)`;
+      $('couponStatus').className = 'hint ok';
+    } else {
+      appliedCouponCode = '';
+      appliedCouponDiscount = 0;
+      $('couponStatus').textContent = data.error || '쿠폰 확인에 실패했습니다.';
+      $('couponStatus').className = 'hint warn';
+    }
+  } catch (err) {
+    appliedCouponCode = '';
+    appliedCouponDiscount = 0;
+    $('couponStatus').textContent = String(err);
+    $('couponStatus').className = 'hint warn';
+  }
+  $('btnApplyCoupon').disabled = false;
+  recalcPayment();
+});
 
 function blank(v, unit){ return v ? v + (unit || '') : '(미입력)'; }
 
@@ -614,6 +667,7 @@ $('btnSubmit').addEventListener('click', async ()=>{
       idPhotoDataUrl,
       signatureDataUrl: canvas.toDataURL('image/png'),
       totalPaid: computedTotal,
+      couponCode: appliedCouponCode,
       agreePaid: $('agreePaid').checked,
       agreePrivacy: $('agreePrivacy').checked,
       agreeDeposit: $('agreeDeposit').checked,

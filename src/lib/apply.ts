@@ -567,3 +567,31 @@ export function makeContractNo(): string {
   const rand = Math.floor(1000 + Math.random() * 9000);
   return `OASIS-신청-${mmdd}-${rand}`;
 }
+
+export type CouponResult = { ok: boolean; error?: string; discount?: number };
+
+/** 쿠폰 코드가 유효한지(존재+미사용)만 확인한다 — 소비(사용처리)는 하지 않는다. 신청서 작성 중 미리보기용. */
+export async function validateCoupon(code: string): Promise<CouponResult> {
+  const url = must("GAS_WEBHOOK_URL");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "validateCoupon", code }),
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`쿠폰 확인 실패: ${await res.text().catch(() => "")}`);
+  return (await res.json()) as CouponResult;
+}
+
+/** 신청 제출 시점에 쿠폰을 실제로 소비(사용처리) 한다 — 서버가 다시 한번 미사용 여부를 확인한다. */
+export async function useCoupon(code: string, contractNo: string): Promise<CouponResult> {
+  const url = must("GAS_WEBHOOK_URL");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "useCoupon", code, contractNo }),
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`쿠폰 사용처리 실패: ${await res.text().catch(() => "")}`);
+  return (await res.json()) as CouponResult;
+}

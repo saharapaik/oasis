@@ -5,6 +5,7 @@ import {
   sendTelegramMessage,
   sendTelegramPhoto,
   signApproveToken,
+  useCoupon,
   verifyVerifiedToken,
 } from "@/lib/apply";
 
@@ -30,6 +31,7 @@ type ApplyPayload = {
   idPhotoDataUrl?: string;
   signatureDataUrl?: string;
   totalPaid?: number;
+  couponCode?: string;
   agreePaid?: boolean;
   agreePrivacy?: boolean;
   agreeDeposit?: boolean;
@@ -76,6 +78,18 @@ export async function POST(req: Request) {
     const nameMatch = body.depositorName!.trim() === body.tenantName!.trim();
     const smsBypassed = process.env.SMS_BYPASS === "true";
 
+    // 쿠폰은 클라이언트가 보낸 할인액을 신뢰하지 않고, 제출 시점에 서버가 다시 한번
+    // 유효성(존재+미사용)을 확인하고 그 즉시 소비(사용처리)한다 — 재사용 방지.
+    let couponDiscount = 0;
+    const couponCode = (body.couponCode || "").trim();
+    if (couponCode) {
+      const result = await useCoupon(couponCode, contractNo);
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error || "쿠폰 코드를 확인해주세요." }, { status: 400 });
+      }
+      couponDiscount = result.discount || 0;
+    }
+
     const summary = [
       smsBypassed ? `⚠️ <b>SMS 인증 우회(테스트) 모드</b>` : "",
       `<b>[비대면 계약 신청] ${contractNo}</b>`,
@@ -83,6 +97,7 @@ export async function POST(req: Request) {
       `연락처: ${body.phone}`,
       `플랜: ${body.planLabel || "-"}`,
       `기간: ${body.startDate || "-"} ~ ${body.endDate || "-"}`,
+      couponCode ? `🎟️ 쿠폰 적용: ${couponCode} (-${couponDiscount.toLocaleString("ko-KR")}원)` : "",
       `💰 신고 입금액: <b>${(body.totalPaid || 0).toLocaleString("ko-KR")}원</b>`,
       `환급계좌: ${body.refundBank} ${body.refundAccountNo} (${body.depositorName}) ${nameMatch ? "✅일치" : "⚠️불일치"}`,
     ]
@@ -113,6 +128,8 @@ export async function POST(req: Request) {
       accountNo: body.refundAccountNo!,
       depositor: body.depositorName!,
       totalPaid: body.totalPaid || 0,
+      couponCode: couponCode,
+      couponDiscount: couponDiscount,
       nameMatch: nameMatch ? "일치" : "불일치",
       smsVerified: smsBypassed ? "우회(테스트)" : "완료",
       status: smsBypassed ? "⚠️SMS우회 신청접수(담당자 확인 대기)" : "신청접수(담당자 확인 대기)",
