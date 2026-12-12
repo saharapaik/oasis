@@ -20,7 +20,6 @@ function assetDataUrl(relPath: string): string {
   return `data:${mime};base64,${buf.toString("base64")}`;
 }
 
-const LANDLORD_SIGNATURE = assetDataUrl("stamps/landlord-signature.png");
 const OWNER_STAMP = assetDataUrl("stamps/sublease-owner-stamp.png");
 // AI 생성 초안 — 전서체 글자가 정확한지 아직 검증 전. 확정되면 실물 사용인감 사진으로 교체할 것.
 const CORP_STAMP = assetDataUrl("stamps/corp-use-stamp-draft.png");
@@ -130,7 +129,7 @@ export function renderMainDocsHtml(d: ContractData): string {
   <div class="article"><b>제20조(특약사항)</b> 임차인은 비상주로 임차구역을 목적에 맞게 사용할 수 있으며, 필요 시 매월 2회 한도 내에서 오아시스 오피스 내 회의실을 무상 이용할 수 있다. 상기 외 추가 서비스(우편 재발송, 전화응대 등)는 제공하지 않으며 별도 요금이 발생하지 않는다.</div>
 
   <table class="sign-table">
-    <tr><th>임대인</th><td>상호: 주식회사 사하라 / 연락처: 010-2356-8836</td><td class="center" style="position:relative;"><img class="sigimg" src="${LANDLORD_SIGNATURE}"><img src="${CORP_STAMP}" style="position:absolute;right:2px;bottom:-4px;height:85px;width:85px;opacity:.9;"></td></tr>
+    <tr><th>임대인</th><td>상호: 주식회사 사하라 / 연락처: 010-2356-8836</td><td class="center"><img class="sigimg" src="${CORP_STAMP}" style="height:95px;width:95px;"></td></tr>
     <tr><th>임차인</th><td>성명: ${d.tenantName} / 생년월일: ${fmtDateK(d.tenantBirth)}<br>연락처: ${d.tenantPhone}<br>주소: ${d.tenantAddress}</td><td class="center"><img class="sigimg" src="${d.tenantSignatureDataUrl}"></td></tr>
   </table>
   <div class="page-foot">계약체결일: ${todayK}</div>
