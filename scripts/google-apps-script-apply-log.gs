@@ -49,6 +49,12 @@ const COLUMNS = [
   { key: "reminder3At", label: "3일전알림" },
   { key: "renewalChoice", label: "갱신선택" }, // "재계약" | "계약만료" — recordRenewalChoice 가 채움
   { key: "renewalChoiceAt", label: "선택일시" },
+  { key: "proofSubmittedAt", label: "사업자이전증빙제출일" }, // 메뉴 "이전증빙 확인 처리" 가 채움
+  { key: "delayDays", label: "지연일수" },
+  { key: "penaltyAmount", label: "지연손해금(차감액)" },
+  { key: "excessInterest", label: "지연이자(초과청구액)" },
+  { key: "depositReturnedAt", label: "보증금반환일" }, // 메뉴 "보증금 반환 처리" 가 채움
+  { key: "closedAt", label: "계약종료처리일" },
 ];
 
 function getOrCreateFolder_(name) {
@@ -164,16 +170,179 @@ function markReminderSent_(sheet, data) {
   return { ok: true };
 }
 
+const RENEWAL_STATUS_BY_CHOICE = {
+  "재계약": "재계약 요청(담당자 확인 필요)",
+  "계약만료": "계약만료 확인(퇴실 절차 진행)",
+};
+
 function recordRenewalChoice_(sheet, data) {
   const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   const row = findRowByContractNo_(sheet, data.contractNo);
   if (row === -1) return { ok: false, error: "계약번호를 찾을 수 없습니다: " + data.contractNo };
-  const updates = { 갱신선택: data.choice, 선택일시: new Date().toISOString() };
+  const updates = {
+    갱신선택: data.choice,
+    선택일시: new Date().toISOString(),
+    상태: RENEWAL_STATUS_BY_CHOICE[data.choice],
+  };
   Object.keys(updates).forEach((label) => {
+    if (updates[label] === undefined) return;
     const col = header.indexOf(label);
     if (col >= 0) sheet.getRange(row, col + 1).setValue(updates[label]);
   });
   return { ok: true };
+}
+
+/* ========================================================================
+ * 시트 메뉴 "OASIS 관리" — 담당자가 시트에서 직접 계약자 단계를 관리한다.
+ * 사용법: 관리할 계약자의 "행 중 아무 셀"을 선택한 뒤 메뉴에서 실행.
+ * ====================================================================== */
+
+function onOpen() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  ensureHeader_(sheet);
+  SpreadsheetApp.getUi()
+    .createMenu("OASIS 관리")
+    .addItem("① 재계약 처리 (선택한 행)", "menuProcessRenewal_")
+    .addItem("② 사업자등록 이전증빙 확인 (선택한 행)", "menuConfirmProof_")
+    .addItem("③ 보증금 반환·계약종료 처리 (선택한 행)", "menuReturnDeposit_")
+    .addToUi();
+}
+
+function getSelectedRow_() {
+  const sheet = SpreadsheetApp.getActiveSheet();
+  const row = sheet.getActiveCell().getRow();
+  if (row <= 1) throw new Error("데이터가 있는 계약자 행의 셀을 하나 선택한 뒤 다시 실행해주세요 (헤더 행 제외).");
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const contractNoCol = header.indexOf("계약번호");
+  const contractNo = contractNoCol >= 0 ? sheet.getRange(row, contractNoCol + 1).getValue() : "";
+  if (!contractNo) throw new Error("선택한 행에 계약번호가 없습니다. 계약자 데이터 행을 선택해주세요.");
+  return { sheet, row, header, contractNo };
+}
+
+function setCellByLabel_(sheet, row, header, label, value) {
+  const col = header.indexOf(label);
+  if (col >= 0) sheet.getRange(row, col + 1).setValue(value);
+}
+
+function todayStr_() {
+  return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+}
+
+/** ① 재계약 처리 — 새 종료일을 입력받아 계약을 연장하고, 알림/선택 기록을 초기화해 다음 주기에도 알림이 다시 나가게 한다. */
+function menuProcessRenewal_() {
+  const ui = SpreadsheetApp.getUi();
+  try {
+    const { sheet, row, header, contractNo } = getSelectedRow_();
+    const curEnd = sheet.getRange(row, header.indexOf("희망종료일") + 1).getValue();
+
+    const resp = ui.prompt(
+      "재계약 처리 — " + contractNo,
+      "새 계약 종료일을 입력하세요 (형식: YYYY-MM-DD)\n현재 종료일: " + curEnd,
+      ui.ButtonSet.OK_CANCEL,
+    );
+    if (resp.getSelectedButton() !== ui.Button.OK) return;
+    const newEnd = resp.getResponseText().trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(newEnd)) {
+      ui.alert("날짜 형식이 올바르지 않습니다. 예: 2027-06-30");
+      return;
+    }
+
+    setCellByLabel_(sheet, row, header, "희망종료일", newEnd);
+    setCellByLabel_(sheet, row, header, "상태", "계약서 발송완료");
+    setCellByLabel_(sheet, row, header, "10일전알림", "");
+    setCellByLabel_(sheet, row, header, "3일전알림", "");
+    setCellByLabel_(sheet, row, header, "갱신선택", "");
+    setCellByLabel_(sheet, row, header, "선택일시", "");
+
+    ui.alert(
+      "재계약 처리 완료: " + contractNo + "\n새 종료일 → " + newEnd +
+      "\n\n알림 발송 기록을 초기화했습니다. 새 종료일 기준 10일전/3일전에 재계약·만료확인 알림이 다시 발송됩니다.",
+    );
+  } catch (err) {
+    ui.alert("오류: " + err.message);
+  }
+}
+
+/** ② 사업자등록 이전/폐업 증빙 확인 — 제10조 기준 지연일수·지연손해금·초과 지연이자를 자동 계산해 기록한다. */
+function menuConfirmProof_() {
+  const ui = SpreadsheetApp.getUi();
+  try {
+    const { sheet, row, header, contractNo } = getSelectedRow_();
+    const endDateStr = sheet.getRange(row, header.indexOf("희망종료일") + 1).getValue();
+    const endDate = parseDate_(endDateStr);
+    if (!endDate) {
+      ui.alert("희망종료일 값을 읽을 수 없습니다. 날짜가 YYYY-MM-DD 형식으로 들어있는지 확인해주세요.");
+      return;
+    }
+
+    const resp = ui.prompt(
+      "사업자등록 이전/폐업 증빙 확인 — " + contractNo,
+      "증빙 제출(확인) 일자를 입력하세요 (YYYY-MM-DD, 비우면 오늘 " + todayStr_() + ")\n계약 종료일: " + endDateStr,
+      ui.ButtonSet.OK_CANCEL,
+    );
+    if (resp.getSelectedButton() !== ui.Button.OK) return;
+    let submittedStr = resp.getResponseText().trim() || todayStr_();
+    const submittedDate = parseDate_(submittedStr);
+    if (!submittedDate) {
+      ui.alert("날짜 형식이 올바르지 않습니다. 예: " + todayStr_());
+      return;
+    }
+
+    // 제10조③: 종료일 다음날부터 제출일까지 전체 지연일수. 7일 이내면 지연손해금 없음.
+    const totalDelay = Math.max(0, daysBetween_(endDate, submittedDate));
+    let delayDays = 0, penalty = 0, interest = 0;
+    if (totalDelay > 7) {
+      delayDays = totalDelay;
+      const raw = Math.round((50000 / 30) * delayDays);
+      penalty = Math.min(50000, raw);
+      interest = Math.max(0, raw - 50000);
+    }
+
+    setCellByLabel_(sheet, row, header, "사업자이전증빙제출일", submittedStr);
+    setCellByLabel_(sheet, row, header, "지연일수", delayDays);
+    setCellByLabel_(sheet, row, header, "지연손해금(차감액)", penalty);
+    setCellByLabel_(sheet, row, header, "지연이자(초과청구액)", interest);
+    setCellByLabel_(sheet, row, header, "상태", "사업자등록 이전증빙 확인완료");
+
+    let msg = "증빙 확인 처리 완료: " + contractNo;
+    if (delayDays === 0) {
+      msg += "\n기한(7일) 내 제출 — 지연손해금 없음.";
+    } else {
+      msg += "\n지연일수 " + delayDays + "일 → 보증금에서 " + penalty.toLocaleString() + "원 차감";
+      if (interest > 0) msg += "\n⚠️ 보증금 초과분 — 지연이자 " + interest.toLocaleString() + "원 별도 청구 필요";
+    }
+    ui.alert(msg);
+  } catch (err) {
+    ui.alert("오류: " + err.message);
+  }
+}
+
+/** ③ 보증금 반환·계약종료 처리 — 지연손해금이 차감된 반환 예정액을 보여주고 반환일을 기록, 계약을 종료 상태로 닫는다. */
+function menuReturnDeposit_() {
+  const ui = SpreadsheetApp.getUi();
+  try {
+    const { sheet, row, header, contractNo } = getSelectedRow_();
+    const penaltyCell = sheet.getRange(row, header.indexOf("지연손해금(차감액)") + 1).getValue();
+    const penalty = Number(penaltyCell) || 0;
+    const refundAmount = 50000 - penalty;
+
+    const resp = ui.prompt(
+      "보증금 반환·계약종료 처리 — " + contractNo,
+      "반환 예정액: " + refundAmount.toLocaleString() + "원 (보증금 50,000원 − 차감 " + penalty.toLocaleString() + "원)\n" +
+      "반환 처리일을 입력하세요 (YYYY-MM-DD, 비우면 오늘 " + todayStr_() + ")",
+      ui.ButtonSet.OK_CANCEL,
+    );
+    if (resp.getSelectedButton() !== ui.Button.OK) return;
+    const returnedStr = resp.getResponseText().trim() || todayStr_();
+
+    setCellByLabel_(sheet, row, header, "보증금반환일", returnedStr);
+    setCellByLabel_(sheet, row, header, "계약종료처리일", returnedStr);
+    setCellByLabel_(sheet, row, header, "상태", "계약종료(완료)");
+
+    ui.alert("계약종료 처리 완료: " + contractNo + "\n보증금 반환액 " + refundAmount.toLocaleString() + "원, 처리일 " + returnedStr);
+  } catch (err) {
+    ui.alert("오류: " + err.message);
+  }
 }
 
 function doPost(e) {
