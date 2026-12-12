@@ -49,6 +49,7 @@ function saveCertFile_(dataUrl, contractNo) {
   const blob = Utilities.newBlob(bytes, mime, `${contractNo}_사업자등록증.${ext}`);
   const folder = getOrCreateFolder_(DRIVE_FOLDER_NAME);
   const file = folder.createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   return file.getUrl();
 }
 

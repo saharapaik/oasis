@@ -15,7 +15,7 @@ type ApplyPayload = {
   tenantAddress?: string;
   tenantEmail?: string;
   bizRegNo?: string;
-  roomNo?: string;
+  planLabel?: string;
   startDate?: string;
   endDate?: string;
   monthlyRent?: string;
@@ -69,7 +69,6 @@ export async function POST(req: Request) {
       `${GENERATOR_BASE}?name=${encodeURIComponent(body.tenantName!)}` +
       `&phone=${encodeURIComponent(body.phone!)}` +
       `&address=${encodeURIComponent(body.tenantAddress || "")}` +
-      `&room=${encodeURIComponent(body.roomNo || "")}` +
       `&start=${encodeURIComponent(body.startDate || "")}` +
       `&end=${encodeURIComponent(body.endDate || "")}` +
       `&rent=${encodeURIComponent(body.monthlyRent || "")}`;
@@ -81,8 +80,8 @@ export async function POST(req: Request) {
       `연락처: ${body.phone} (${smsBypassed ? "SMS 인증 우회됨 — 실제 본인확인 아님" : "SMS 본인확인 완료"})`,
       `주소: ${body.tenantAddress || "-"}`,
       `이메일(연락용): ${body.tenantEmail} / 사업자등록번호: ${body.bizRegNo || "미보유(등록 완료 후 안내 → 그때 세금계산서 발급)"}`,
-      `희망 호실/기간: ${body.roomNo || "-"} / ${body.startDate || "-"} ~ ${body.endDate || "-"}`,
-      `월 임대료 희망: ${body.monthlyRent || "-"}`,
+      `선택 플랜: ${body.planLabel || "-"}`,
+      `희망 기간: ${body.startDate || "-"} ~ ${body.endDate || "-"} (호실은 담당자 배정)`,
       `환급계좌: ${body.refundBank} ${body.refundAccountNo} (예금주 ${body.depositorName}) — 성명 일치: ${nameMatch ? "✅ 일치" : "⚠️ 불일치, 확인 필요"}`,
       ``,
       `계약서 생성기(값 자동입력): ${generatorUrl}`,
@@ -105,7 +104,8 @@ export async function POST(req: Request) {
       address: body.tenantAddress || "",
       email: body.tenantEmail!,
       bizRegNo: body.bizRegNo || "",
-      roomNo: body.roomNo || "",
+      planLabel: body.planLabel || "",
+      roomNo: "",
       startDate: body.startDate || "",
       endDate: body.endDate || "",
       rent: body.monthlyRent || "",

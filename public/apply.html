@@ -58,19 +58,19 @@
       <label>성명</label><input type="text" id="tenantName">
       <label>생년월일</label><input type="date" id="tenantBirth">
       <label>주소</label><input type="text" id="tenantAddress" placeholder="사업자등록상 주민등록 주소">
+      <p class="hint">신분증 사본상 주소와 대조하여 확인합니다. 다를 경우 정정을 요청드릴 수 있습니다.</p>
       <label>이메일 (연락용 — 세금계산서는 사업자등록 완료 후 번호를 알려주시면 발급해드립니다)</label><input type="text" id="tenantEmail" placeholder="example@email.com">
       <label>사업자등록번호 (이미 사업자이신 경우만 입력, 예비창업자는 비워두세요)</label><input type="text" id="bizRegNo" placeholder="000-00-00000">
     </div>
 
     <div class="card">
       <h2>2. 희망 계약 조건</h2>
-      <div class="row2">
-        <div><label>희망 호실(선택)</label><input type="text" id="roomNo" placeholder="모르면 비워두세요"></div>
-        <div><label>희망 월 임대료</label><input type="text" id="monthlyRent" placeholder="예: 25000"></div>
-      </div>
-      <div class="row2">
+      <p class="hint">호실은 신청 확인 후 OASIS가 배정합니다.</p>
+      <label>플랜 선택</label>
+      <select id="planOption"></select>
+      <div class="row2" style="margin-top:12px;">
         <div><label>희망 시작일</label><input type="date" id="startDate"></div>
-        <div><label>희망 종료일</label><input type="date" id="endDate"></div>
+        <div><label>종료일 (자동 계산)</label><input type="text" id="endDateDisplay" readonly></div>
       </div>
     </div>
 
@@ -152,6 +152,49 @@ let verifiedToken = null;
 let verifiedPhone = null;
 
 function $(id){ return document.getElementById(id); }
+
+// 요금은 src/lib/site.ts OFFICE_PLANS 과 같은 값으로 맞춰둔 것 — 요금 바뀌면 여기도 같이 고칠 것.
+const PLAN_OPTIONS = [
+  { label: '베이직 · 2년 계약 (월 15,000원)', months: 24, rent: 15000 },
+  { label: '베이직 · 1년 계약 (월 18,000원)', months: 12, rent: 18000 },
+  { label: '베이직 · 6개월 계약 (월 22,000원)', months: 6, rent: 22000 },
+  { label: '베이직 · 3개월 계약 (월 25,000원)', months: 3, rent: 25000 },
+  { label: '스탠다드(법인) · 2년 계약 (월 21,000원)', months: 24, rent: 21000 },
+  { label: '스탠다드(법인) · 1년 계약 (월 25,000원)', months: 12, rent: 25000 },
+  { label: '스탠다드(법인) · 6개월 계약 (월 29,000원)', months: 6, rent: 29000 },
+  { label: '스탠다드(법인) · 3개월 계약 (월 33,000원)', months: 3, rent: 33000 },
+  { label: '프리미엄 · 2년 계약 (월 30,000원)', months: 24, rent: 30000 },
+  { label: '프리미엄 · 1년 계약 (월 35,000원)', months: 12, rent: 35000 },
+  { label: '프리미엄 · 6개월 계약 (월 39,000원)', months: 6, rent: 39000 },
+  { label: '프리미엄 · 1개월 계약 (월 39,000원)', months: 1, rent: 39000 },
+];
+PLAN_OPTIONS.forEach((p, i) => {
+  const opt = document.createElement('option');
+  opt.value = i;
+  opt.textContent = p.label;
+  $('planOption').appendChild(opt);
+});
+
+function addMonthsMinusDay(startStr, months){
+  if (!startStr) return '';
+  const d = new Date(startStr + 'T00:00:00');
+  d.setMonth(d.getMonth() + months);
+  d.setDate(d.getDate() - 1);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+let computedEndDate = '';
+function recalcEndDate(){
+  const plan = PLAN_OPTIONS[$('planOption').value];
+  computedEndDate = addMonthsMinusDay($('startDate').value, plan.months);
+  $('endDateDisplay').value = computedEndDate || '시작일을 먼저 선택하세요';
+}
+$('planOption').addEventListener('change', recalcEndDate);
+$('startDate').addEventListener('change', recalcEndDate);
+recalcEndDate();
 
 $('tenantName').addEventListener('input', syncDepositorWarn);
 $('depositorName').addEventListener('input', syncDepositorWarn);
@@ -275,6 +318,11 @@ $('btnSubmit').addEventListener('click', async ()=>{
     errEl.style.display = 'block';
     return;
   }
+  if(!$('startDate').value || !computedEndDate){
+    errEl.textContent = '희망 시작일을 입력해주세요.';
+    errEl.style.display = 'block';
+    return;
+  }
   if(!idPhotoDataUrl){
     errEl.textContent = '신분증 사본을 첨부해주세요.';
     errEl.style.display = 'block';
@@ -303,10 +351,10 @@ $('btnSubmit').addEventListener('click', async ()=>{
       tenantAddress: $('tenantAddress').value,
       tenantEmail: email,
       bizRegNo: $('bizRegNo').value,
-      roomNo: $('roomNo').value,
+      planLabel: PLAN_OPTIONS[$('planOption').value].label,
       startDate: $('startDate').value,
-      endDate: $('endDate').value,
-      monthlyRent: $('monthlyRent').value,
+      endDate: computedEndDate,
+      monthlyRent: String(PLAN_OPTIONS[$('planOption').value].rent),
       refundBank: $('refundBank').value,
       refundAccountNo: $('refundAccountNo').value,
       depositorName: $('depositorName').value,

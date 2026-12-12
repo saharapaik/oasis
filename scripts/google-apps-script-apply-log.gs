@@ -27,7 +27,8 @@ const COLUMNS = [
   { key: "address", label: "주소" },
   { key: "email", label: "이메일" },
   { key: "bizRegNo", label: "사업자등록번호" },
-  { key: "roomNo", label: "희망호실" },
+  { key: "planLabel", label: "선택플랜" },
+  { key: "roomNo", label: "배정호실" }, // 담당자가 배정 후 시트에서 직접 입력
   { key: "startDate", label: "희망시작일" },
   { key: "endDate", label: "희망종료일" },
   { key: "rent", label: "희망월세" },
