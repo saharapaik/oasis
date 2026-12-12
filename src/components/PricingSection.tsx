@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { OFFICE_PLANS } from "@/lib/site";
+import TrackedLink from "./TrackedLink";
+import { BIZ, OFFICE_DEPOSIT, OFFICE_PLANS } from "@/lib/site";
 
 export default function PricingSection() {
   const hourlyPrices = [
@@ -173,9 +174,13 @@ export default function PricingSection() {
 
         {/* 비상주사무실 요금 */}
         <div>
-          <h3 className="text-2xl font-bold text-[#5D4E37] mb-8 text-center">
+          <h3 className="text-2xl font-bold text-[#5D4E37] mb-3 text-center">
             비상주사무실 요금
           </h3>
+          <p className="text-center text-sm text-[#6B5D52] mb-8">
+            입금 확인 즉시 계약서가 자동 발급되어, 영업시간 중 신청하면 보통 30분 내로 받아보실 수 있습니다.
+            이용보증금은 소액({OFFICE_DEPOSIT})이며 퇴실 즉시 환급 — 숨겨진 몰취조항이 없습니다.
+          </p>
 
           <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
             {officePlans.map((plan) => (
@@ -225,15 +230,23 @@ export default function PricingSection() {
                   ))}
                 </ul>
 
-                <a
-                  href="#contact"
+                <TrackedLink
+                  href={BIZ.applyForm}
+                  ctaType="apply_form"
+                  location={`home_pricing_plan_${plan.name}`}
                   className={`block text-center py-3 rounded-full font-semibold transition-colors ${
                     plan.popular
                       ? "bg-[#7A9D7C] text-[#FFF9F0] hover:bg-[#5D6E59]"
                       : "bg-[#E8E3D9] text-[#5D4E37] hover:bg-[#D4CABD]"
                   }`}
                 >
-                  상담 신청
+                  즉시 신청하기
+                </TrackedLink>
+                <a
+                  href="#contact"
+                  className="mt-2 block text-center text-xs text-[#8B6F47] underline underline-offset-2"
+                >
+                  상담이 필요하면 문의하기
                 </a>
               </div>
             ))}

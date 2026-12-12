@@ -38,8 +38,8 @@ export const BIZ = {
   naverPlaceReview: "https://m.place.naver.com/place/5892840/review/visitor",
   /** 네이버 예약 — 스마트플레이스에 미팅룸·컨퍼런스룸 예약 상품을 등록해야 이 탭이 열린다. */
   naverBooking: "https://m.place.naver.com/place/5892840/booking",
-  applyForm:
-    "https://docs.google.com/forms/d/1BLz6-VJ6ClRiciqbcQ9hcVM7oItdhsj2il-jkMpf1lk/viewform",
+  /** 비대면 계약 신청(자동 심사·즉시 계약서 발급) 페이지 — 과거엔 구글폼이었으나 전산화된 /apply.html 로 교체. */
+  applyForm: "/apply.html",
   address: {
     street: "미래로 369-27 201호",
     locality: "파주시",

@@ -45,26 +45,27 @@ export default function VirtualOfficeSection() {
             </h2>
             <p className="text-xl text-[#6B5D52] mb-12 leading-relaxed max-w-xl">
               실제 사무실 없이도 파주 운정신도시의 사업장 주소를 확보하세요.
-              하루 500원, 월 15,000원부터 시작하고 사업자등록과 법인설립을 지원합니다.
+              신청부터 계약서 발급까지 전산화되어 있어, 영업시간 중 신청하면
+              입금 확인 즉시 계약서가 자동 발급되어 보통 30분 내로 받아보실 수 있습니다.
             </p>
 
             {/* Benefits Grid */}
             <div className="grid grid-cols-2 gap-x-12 gap-y-8 mb-12">
               <div>
+                <div className="text-4xl font-bold text-[#7A9D7C] mb-2">30분 내</div>
+                <p className="text-[#6B5D52]">입금확인 즉시 계약서 자동발급(영업시간 기준)</p>
+              </div>
+              <div>
                 <div className="text-4xl font-bold text-[#7A9D7C] mb-2">하루 500원</div>
                 <p className="text-[#6B5D52]">월 15,000원부터 (2년 계약, 부가세 별도)</p>
               </div>
               <div>
-                <div className="text-4xl font-bold text-[#7A9D7C] mb-2">100%</div>
-                <p className="text-[#6B5D52]">사업자등록 지원</p>
-              </div>
-              <div>
                 <div className="text-4xl font-bold text-[#7A9D7C] mb-2">{OFFICE_DEPOSIT}</div>
-                <p className="text-[#6B5D52]">이용보증금(환급) · 위약금 없음</p>
+                <p className="text-[#6B5D52]">이용보증금 — 퇴실 즉시 환급, 숨겨진 몰취조항 없음</p>
               </div>
               <div>
-                <div className="text-4xl font-bold text-[#7A9D7C] mb-2">20%</div>
-                <p className="text-[#6B5D52]">회의실 할인</p>
+                <div className="text-4xl font-bold text-[#7A9D7C] mb-2">100%</div>
+                <p className="text-[#6B5D52]">사업자등록 반려 시 전액 환불</p>
               </div>
             </div>
 
