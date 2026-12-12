@@ -17,9 +17,10 @@ function confirmPageHtml(token: string, data: ReturnType<typeof verifyApproveTok
     return `<html><body style="font-family:sans-serif;text-align:center;padding:60px;">
       <h2>링크가 만료되었거나 유효하지 않습니다</h2></body></html>`;
   }
+  const couponDiscount = data.couponDiscount || 0; // 이 필드가 생기기 전에 발급된 승인링크도 안전하게 처리
   const months = monthsBetween(data.startDate, data.endDate);
   const lump = data.monthlyRent * months;
-  const discountedLump = Math.max(0, lump - data.couponDiscount);
+  const discountedLump = Math.max(0, lump - couponDiscount);
   const vat = Math.round(discountedLump * 0.1);
   const rentWithVat = discountedLump + vat;
   const calcTotal = rentWithVat + OFFICE_DEPOSIT;
@@ -77,7 +78,7 @@ function confirmPageHtml(token: string, data: ReturnType<typeof verifyApproveTok
       <tr><th>기간</th><td>${data.startDate} ~ ${data.endDate}</td></tr>
       <tr><th>환급계좌</th><td>${data.refundBank} ${data.refundAccountNo} (${data.depositorName})</td></tr>
       <tr><th>월 차임</th><td>${data.monthlyRent.toLocaleString("ko-KR")}원 × ${months}개월 = ${lump.toLocaleString("ko-KR")}원</td></tr>
-      ${data.couponDiscount > 0 ? `<tr><th>🎟️ 쿠폰 할인</th><td>-${data.couponDiscount.toLocaleString("ko-KR")}원 → ${discountedLump.toLocaleString("ko-KR")}원</td></tr>` : ""}
+      ${couponDiscount > 0 ? `<tr><th>🎟️ 쿠폰 할인</th><td>-${couponDiscount.toLocaleString("ko-KR")}원 → ${discountedLump.toLocaleString("ko-KR")}원</td></tr>` : ""}
       <tr><th>부가가치세(10%)</th><td>${vat.toLocaleString("ko-KR")}원</td></tr>
       <tr><th>차임(부가세 포함)</th><td>${rentWithVat.toLocaleString("ko-KR")}원</td></tr>
       <tr><th>이용보증금</th><td>${OFFICE_DEPOSIT.toLocaleString("ko-KR")}원</td></tr>
