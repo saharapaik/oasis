@@ -16,19 +16,18 @@ const OASIS_BANK_INFO = "KB국민은행 824201-00-092851 (예금주: 주식회�
  * 는 마케팅 문구용이라 바로 쓸 수 있는 {months, rent} 쌍이 아니라서 apply.html 과 같은 방식으로 둔다).
  */
 const PLAN_OPTIONS = [
+  { label: "단기형 · 3개월 계약 (월 25,000원)", months: 3, rent: 25000 },
+  { label: "단기형 · 2개월 계약 (월 29,000원)", months: 2, rent: 29000 },
+  { label: "단기형 · 1개월 계약 (월 35,000원)", months: 1, rent: 35000 },
   { label: "베이직 · 2년 계약 (월 15,000원)", months: 24, rent: 15000 },
   { label: "베이직 · 1년 계약 (월 18,000원)", months: 12, rent: 18000 },
   { label: "베이직 · 6개월 계약 (월 22,000원)", months: 6, rent: 22000 },
-  { label: "베이직 · 3개월 계약 (월 25,000원)", months: 3, rent: 25000 },
   { label: "스탠다드(법인) · 2년 계약 (월 21,000원)", months: 24, rent: 21000 },
   { label: "스탠다드(법인) · 1년 계약 (월 25,000원)", months: 12, rent: 25000 },
   { label: "스탠다드(법인) · 6개월 계약 (월 29,000원)", months: 6, rent: 29000 },
-  { label: "스탠다드(법인) · 3개월 계약 (월 33,000원)", months: 3, rent: 33000 },
   { label: "프리미엄 · 2년 계약 (월 30,000원)", months: 24, rent: 30000 },
   { label: "프리미엄 · 1년 계약 (월 35,000원)", months: 12, rent: 35000 },
   { label: "프리미엄 · 6개월 계약 (월 37,000원)", months: 6, rent: 37000 },
-  { label: "프리미엄 · 3개월 계약 (월 41,000원)", months: 3, rent: 41000 },
-  { label: "프리미엄 · 1개월 계약 (월 45,000원)", months: 1, rent: 45000 },
 ];
 
 function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToken>) {
@@ -142,7 +141,7 @@ function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToke
     const planSel = document.getElementById('planSel');
 
     PLAN_OPTIONS.forEach((p, i) => {
-      if (bizType === '법인사업자' && p.label.startsWith('베이직')) return; // 법인은 베이직 불가
+      if (bizType === '법인사업자' && (p.label.startsWith('베이직') || p.label.startsWith('단기형'))) return; // 법인은 베이직·단기형 불가
       const opt = document.createElement('option');
       opt.value = i;
       opt.textContent = p.label;
@@ -327,9 +326,9 @@ export async function POST(req: Request) {
       if (!plan) {
         return Response.json({ ok: false, error: "재계약 플랜을 선택해주세요." }, { status: 400 });
       }
-      if (data.bizType === "법인사업자" && plan.label.startsWith("베이직")) {
+      if (data.bizType === "법인사업자" && (plan.label.startsWith("베이직") || plan.label.startsWith("단기형"))) {
         return Response.json(
-          { ok: false, error: "법인사업자는 베이직 플랜으로 사업자등록이 불가능합니다. 스탠다드(법인) 이상 플랜을 선택해주세요." },
+          { ok: false, error: "법인사업자는 베이직·단기형 플랜으로 사업자등록이 불가능합니다. 스탠다드(법인) 이상 플랜을 선택해주세요." },
           { status: 400 },
         );
       }

@@ -62,9 +62,12 @@ export async function POST(req: Request) {
     if (!body.agreePaid || !body.agreePrivacy || !body.agreeDeposit || !body.agreePledge) {
       return NextResponse.json({ error: "필수 동의 항목에 모두 체크해주세요." }, { status: 400 });
     }
-    if (body.bizType === "법인사업자" && (body.planLabel || "").startsWith("베이직")) {
+    if (
+      body.bizType === "법인사업자" &&
+      ((body.planLabel || "").startsWith("베이직") || (body.planLabel || "").startsWith("단기형"))
+    ) {
       return NextResponse.json(
-        { error: "법인사업자는 베이직 플랜으로 사업자등록이 불가능합니다. 스탠다드(법인) 이상 플랜을 선택해주세요." },
+        { error: "법인사업자는 베이직·단기형 플랜으로 사업자등록이 불가능합니다. 스탠다드(법인) 이상 플랜을 선택해주세요." },
         { status: 400 },
       );
     }

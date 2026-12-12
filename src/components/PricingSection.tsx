@@ -182,7 +182,7 @@ export default function PricingSection() {
             이용보증금은 소액({OFFICE_DEPOSIT})이며 퇴실 즉시 환급 — 숨겨진 몰취조항이 없습니다.
           </p>
 
-          <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8 max-w-6xl mx-auto">
             {officePlans.map((plan) => (
               <div
                 key={plan.name}

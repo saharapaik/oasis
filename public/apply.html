@@ -78,7 +78,7 @@
         <option value="개인사업자">개인사업자 (예비창업자 포함)</option>
         <option value="법인사업자">법인사업자</option>
       </select>
-      <p class="hint" id="bizTypeHint" style="display:none;">법인사업자는 베이직 플랜으로 사업자등록이 불가능하여, 스탠다드(법인) 이상 플랜만 선택하실 수 있습니다.</p>
+      <p class="hint" id="bizTypeHint" style="display:none;">법인사업자는 베이직·단기형 플랜으로 사업자등록이 불가능하여, 스탠다드(법인) 이상 플랜만 선택하실 수 있습니다.</p>
       <label>플랜 선택</label>
       <select id="planOption"></select>
       <div class="row2" style="margin-top:12px;">
@@ -240,26 +240,25 @@ function $(id){ return document.getElementById(id); }
 
 // 요금은 src/lib/site.ts OFFICE_PLANS 과 같은 값으로 맞춰둔 것 — 요금 바뀌면 여기도 같이 고칠 것.
 const PLAN_OPTIONS = [
+  { label: '단기형 · 3개월 계약 (월 25,000원)', months: 3, rent: 25000 },
+  { label: '단기형 · 2개월 계약 (월 29,000원)', months: 2, rent: 29000 },
+  { label: '단기형 · 1개월 계약 (월 35,000원)', months: 1, rent: 35000 },
   { label: '베이직 · 2년 계약 (월 15,000원)', months: 24, rent: 15000 },
   { label: '베이직 · 1년 계약 (월 18,000원)', months: 12, rent: 18000 },
   { label: '베이직 · 6개월 계약 (월 22,000원)', months: 6, rent: 22000 },
-  { label: '베이직 · 3개월 계약 (월 25,000원)', months: 3, rent: 25000 },
   { label: '스탠다드(법인) · 2년 계약 (월 21,000원)', months: 24, rent: 21000 },
   { label: '스탠다드(법인) · 1년 계약 (월 25,000원)', months: 12, rent: 25000 },
   { label: '스탠다드(법인) · 6개월 계약 (월 29,000원)', months: 6, rent: 29000 },
-  { label: '스탠다드(법인) · 3개월 계약 (월 33,000원)', months: 3, rent: 33000 },
   { label: '프리미엄 · 2년 계약 (월 30,000원)', months: 24, rent: 30000 },
   { label: '프리미엄 · 1년 계약 (월 35,000원)', months: 12, rent: 35000 },
   { label: '프리미엄 · 6개월 계약 (월 37,000원)', months: 6, rent: 37000 },
-  { label: '프리미엄 · 3개월 계약 (월 41,000원)', months: 3, rent: 41000 },
-  { label: '프리미엄 · 1개월 계약 (월 45,000원)', months: 1, rent: 45000 },
 ];
 function populatePlanOptions(){
   const bizType = $('bizType').value;
   const sel = $('planOption');
   sel.innerHTML = '';
   PLAN_OPTIONS.forEach((p, i) => {
-    if (bizType === '법인사업자' && p.label.startsWith('베이직')) return; // 법인은 베이직으로 사업자등록 불가
+    if (bizType === '법인사업자' && (p.label.startsWith('베이직') || p.label.startsWith('단기형'))) return; // 법인은 베이직·단기형으로 사업자등록 불가(서류구성 동일)
     const opt = document.createElement('option');
     opt.value = i;
     opt.textContent = p.label;
