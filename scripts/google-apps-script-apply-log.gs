@@ -167,6 +167,35 @@ function findEndingSoon_(sheet) {
   return results;
 }
 
+/** 임시 진단용 — findEndingSoon_ 이 왜 매칭을 못하는지 "계약서 발송완료" 전체 행에 대해 원인 데이터를 그대로 보여준다. */
+function debugEndingSoon_(sheet) {
+  const values = sheet.getDataRange().getValues();
+  const header = values[0] || [];
+  const idx = {};
+  COLUMNS.forEach((c) => { idx[c.key] = header.indexOf(c.label); });
+  const today = new Date();
+  const tz = Session.getScriptTimeZone();
+  const rows = [];
+  for (let i = 1; i < values.length; i++) {
+    const row = values[i];
+    if (row[idx.status] !== "계약서 발송완료") continue;
+    const raw = row[idx.endDate];
+    const endDate = parseDate_(raw);
+    rows.push({
+      contractNo: row[idx.contractNo],
+      endDateRaw: String(raw),
+      endDateType: Object.prototype.toString.call(raw),
+      endDateParsed: endDate ? Utilities.formatDate(endDate, tz, "yyyy-MM-dd") : null,
+      todayComputed: Utilities.formatDate(today, tz, "yyyy-MM-dd"),
+      scriptTimeZone: tz,
+      diffDays: endDate ? daysBetween_(today, endDate) : null,
+      renewalChoice: idx.renewalChoice >= 0 ? row[idx.renewalChoice] : null,
+      reminder10At: idx.reminder10At >= 0 ? String(row[idx.reminder10At]) : null,
+    });
+  }
+  return rows;
+}
+
 function markReminderSent_(sheet, data) {
   const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   const row = findRowByContractNo_(sheet, data.contractNo);
@@ -451,6 +480,10 @@ function doPost(e) {
   if (data.action === "findEndingSoon") {
     const results = findEndingSoon_(sheet);
     return ContentService.createTextOutput(JSON.stringify({ ok: true, results })).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (data.action === "debugEndingSoon") {
+    const rows = debugEndingSoon_(sheet);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, rows })).setMimeType(ContentService.MimeType.JSON);
   }
   if (data.action === "markReminderSent") {
     const result = markReminderSent_(sheet, data);
