@@ -181,7 +181,7 @@ function markReminderSent_(sheet, data) {
   if (row === -1) return { ok: false, error: "계약번호를 찾을 수 없습니다: " + data.contractNo };
   const label = data.which === "10일전" ? "10일전알림" : "3일전알림";
   const col = header.indexOf(label);
-  if (col >= 0) sheet.getRange(row, col + 1).setValue(new Date().toISOString());
+  if (col >= 0) sheet.getRange(row, col + 1).setValue(formatKstDateTime_(new Date()));
   return { ok: true };
 }
 
@@ -202,7 +202,7 @@ function recordRenewalChoice_(sheet, data) {
 
   const updates = {
     갱신선택: data.choice,
-    선택일시: new Date().toISOString(),
+    선택일시: formatKstDateTime_(new Date()),
     상태: RENEWAL_STATUS_BY_CHOICE[data.choice],
   };
   if (data.desiredMonths !== undefined) updates["재계약희망개월수"] = data.desiredMonths;
@@ -342,6 +342,13 @@ function setCellByLabel_(sheet, row, header, label, value) {
 
 function todayStr_() {
   return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+}
+
+/** new Date().toISOString() 은 항상 UTC("Z") 문자열이라 시트에 "...13:27:01.351Z" 처럼
+ *  한국시간이 아닌 걸로 보여서 읍기 불편하다. 항상 한국시간(KST) "yyyy-MM-dd HH:mm:ss" 로 통일한다. */
+function formatKstDateTime_(dateOrIsoString) {
+  const d = dateOrIsoString instanceof Date ? dateOrIsoString : new Date(dateOrIsoString || Date.now());
+  return Utilities.formatDate(d, "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
 }
 
 /** ① 재계약 처리 — 새 종료일을 입력받아 계약을 연장하고, 알림/선택 기록을 초기화해 다음 주기에도 알림이 다시 나가게 한다. */
@@ -510,7 +517,7 @@ function doPost(e) {
     const col = header.indexOf(c.label);
     if (col === -1) return; // ensureHeader_ 가 먼저 실행되므로 이론상 없음 — 안전장치
     let value;
-    if (c.key === "receivedAt") value = data.receivedAt || new Date().toISOString();
+    if (c.key === "receivedAt") value = formatKstDateTime_(data.receivedAt);
     else if (c.key === "idPhotoUrl") value = idPhotoUrl;
     else if (c.key === "signatureUrl") value = signatureUrl;
     else value = data[c.key] !== undefined ? data[c.key] : "";

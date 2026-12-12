@@ -237,7 +237,14 @@
         </table>
 
         <div class="article"><b>제1조(목적)</b> 본 계약은 임대인이 임차인에게 임차구역을 비상주 용도(사업자등록 주소지 사용 및 우편물 수령 등)로 사용하도록 제공하고, 임차인이 그 대가를 지급함을 목적으로 한다.</div>
-        <div class="article"><b>제2조(이용보증금과 차임)</b> ① 이용보증금은 금 <span class="fill" data-f="depositWon"></span>원으로 하며, 임차인은 계약 체결 시 본 보증금을 반환받을 본인 명의 환급계좌(은행명·계좌번호·예금주)를 임대인에게 등록한다. ② 월 차임은 금 <span class="fill" data-f="monthlyWon"></span>원(부가가치세 별도)으로 하며, 임차인은 계약 체결 시 계약기간 전체의 차임 합계 금 <span class="fill" data-f="lumpWon"></span>원(부가가치세 별도)을 일시불로 지급한다.</div>
+        <div class="article"><b>제2조(이용보증금과 차임)</b> ① 이용보증금은 금 <span class="fill" data-f="depositWon"></span>원으로 하며, 임차인은 계약 체결 시 본 보증금을 반환받을 본인 명의 환급계좌(은행명·계좌번호·예금주)를 임대인에게 등록한다. ② 월 차임은 금 <span class="fill" data-f="monthlyWon"></span>원(부가가치세 별도)으로 하며, 임차인은 계약 체결 시 계약기간 전체의 차임 합계에 부가가치세를 더한 금액과 이용보증금을 합한 총액을 일시불로 지급한다. ③ 총 결제액의 산정 내역은 아래와 같다.</div>
+        <table class="info">
+          <tr><th>월 차임</th><td><span class="fill" data-f="monthlyWon"></span>원</td><th>계약기간</th><td><span class="fill" data-f="monthsNum"></span>개월</td></tr>
+          <tr><th>차임 합계</th><td><span class="fill" data-f="lumpWon"></span>원</td><th>부가가치세(10%)</th><td><span class="fill" data-f="vatWon"></span>원</td></tr>
+          <tr><th>차임 합계(부가세 포함)</th><td colspan="3"><span class="fill" data-f="lumpWithVatWon"></span>원</td></tr>
+          <tr><th>이용보증금</th><td colspan="3"><span class="fill" data-f="depositWon"></span>원 (계약종료 후 환급)</td></tr>
+          <tr><th>총 결제액</th><td colspan="3"><b><span class="fill" data-f="totalPaidWon"></span>원</b></td></tr>
+        </table>
         <div class="article"><b>제3조(임대차기간 및 갱신)</b> ① 임대차기간은 <span class="fill" data-f="startDateK"></span>부터 <span class="fill" data-f="endDateK"></span>까지(<span class="fill" data-f="monthsText"></span>)로 한다. ② 임대인 또는 임차인이 기간만료 30일 전까지 상대방에게 서면·문자·이메일로 갱신 거절의 의사를 통지하지 않는 경우에도 본 계약은 자동으로 갱신되지 않으며, 재계약을 원하는 경우 양 당사자는 기간만료 전 별도의 재계약을 체결하여야 한다. 재계약하지 않는 경우 계약은 기간만료일에 당연히 종료된다.</div>
         <div class="article"><b>제4조(사업자등록 주소 사용 동의)</b> ① 임대인은 임차인이 본 임차구역 주소를 사업자등록증상 사업장 소재지로 사용하는 것에 동의한다. ② 임차인이 영위하고자 하는 사업의 업종·업태가 제조업, 건설업, 숙박업, 의료기관, 통신판매업 중 물류·보관시설이 필요한 업종 등 관계법령상 현장 실사 또는 고정 시설이 요구되어 비상주사무실 주소로 사업자등록이 제한될 수 있는 업종인 경우, 임대인은 계약체결을 거절하거나 체결된 계약을 해지할 수 있다. ③ 본 항의 동의는 제10조에 따라 계약종료와 동시에 자동으로 효력을 상실한다.</div>
         <div class="article"><b>제5조(용도 및 금지행위)</b> ① 임차인은 임차구역을 사업자등록 주소지 및 사무용도로만 사용하여야 하며, 상주 근무·숙박·물품 적재 및 도박·음란물·불법 유통·대부업 등 공서양속에 반하거나 위법한 업종의 영업장소로 사용할 수 없다. ② 임차인은 임대인의 서면 동의 없이 임차권을 양도하거나 임차구역을 제3자에게 전대할 수 없다. ③ 임차인은 임대인 및 건물 소유자의 명예·신용을 훼손하는 행위를 하여서는 아니 된다.</div>
@@ -352,6 +359,9 @@ function renderAll(){
   let months = monthsBetween(startDate, endDate);
   if(!startDate || !endDate) months = 0;
   const lump = monthly * (months || 0);
+  const vat = Math.round(lump * 0.1);
+  const lumpWithVat = lump + vat;
+  const totalPaid = lumpWithVat + Number(val('deposit') || 0);
 
   document.getElementById('monthsHint').textContent = months ? `계약기간: 약 ${months}개월 (자동계산, 필요 시 수동 확인)` : '계약기간: 날짜를 입력하세요';
   document.getElementById('lumpHint').textContent = `일시불 임차료(총액): ${numWon(lump)}원 (부가세 별도)`;
@@ -371,6 +381,10 @@ function renderAll(){
   F.monthlyWon = numWon(monthly);
   F.depositWon = numWon(val('deposit'));
   F.lumpWon = numWon(lump);
+  F.monthsNum = months || 0;
+  F.vatWon = numWon(vat);
+  F.lumpWithVatWon = numWon(lumpWithVat);
+  F.totalPaidWon = numWon(totalPaid);
   F.specialTermsHtml = val('specialTerms').replace(/\n/g,'<br>');
   F.buildingAddress = val('buildingAddress');
   F.landArea = val('landArea');

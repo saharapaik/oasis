@@ -22,6 +22,12 @@
 const SHEET_NAME = "세금계산서신청";
 const DRIVE_FOLDER_NAME = "OASIS 사업자등록증";
 
+/** new Date().toISOString() 은 UTC("Z") 문자열이라 한국시간이 아닌 것처럼 보여서 항상 KST로 통일한다. */
+function formatKstDateTime_(dateOrIsoString) {
+  const d = dateOrIsoString instanceof Date ? dateOrIsoString : new Date(dateOrIsoString || Date.now());
+  return Utilities.formatDate(d, "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
+}
+
 const COLUMNS = [
   { key: "receivedAt", label: "접수일시" },
   { key: "contractNo", label: "계약번호" },
@@ -97,7 +103,7 @@ function doPost(e) {
     const col = header.indexOf(c.label);
     if (col === -1) return;
     let value;
-    if (c.key === "receivedAt") value = data.receivedAt || new Date().toISOString();
+    if (c.key === "receivedAt") value = formatKstDateTime_(data.receivedAt);
     else if (c.key === "fileUrl") value = fileUrl;
     else value = data[c.key] !== undefined ? data[c.key] : "";
     rowValues[col] = value;
