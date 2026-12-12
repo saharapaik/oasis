@@ -139,6 +139,8 @@ const COLUMNS = [
   { key: "rejectionNoticeUrl", label: "반려통지서" },
   { key: "rejectionReasonNote", label: "반려사유메모" },
   { key: "rejectionRefundedAt", label: "반려환불일" }, // 메뉴 "반려환불 처리" 가 채움
+  { key: "cancellationNoticeUrl", label: "계약취소통지서" }, // 계약 종료/환불 처리 시 자동 생성 — 임차인 발송용
+  { key: "withdrawalNoticeUrl", label: "세무서철회통지서" }, // 계약 종료/환불 처리 시 자동 생성 — 세무서 제출용(직원이 직접 발송)
 ];
 
 function getOrCreateFolder_(name) {
@@ -159,6 +161,91 @@ function saveImageFile_(dataUrl, filenamePrefix) {
   const file = folder.createFile(blob);
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   return file.getUrl();
+}
+
+const NOTICE_DRIVE_FOLDER_NAME = "OASIS 계약종료 통지문서";
+
+/** 0-based 컬럼 인덱스를 A1 표기 컬럼 문자로 바꾼다(조건부서식 수식 작성용). */
+function colLetter_(index0) {
+  let n = index0 + 1;
+  let s = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    s = String.fromCharCode(65 + rem) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+/** 계약취소통지서 — 임차인에게 "계약이 취소/종료되어 환불 처리되었다"는 사실을 알리는 통지문.
+ *  data: { contractNo, tenantName, tenantBirth, endDate, reason, refundAmount } */
+function generateCancellationNoticePdf_(data) {
+  const doc = DocumentApp.create(`계약취소통지서_${data.contractNo}`);
+  const body = doc.getBody();
+  body.appendParagraph("계약 취소(종료) 통지서").setHeading(DocumentApp.ParagraphHeading.TITLE).setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+  body.appendParagraph("");
+  body.appendParagraph("발신: 주식회사 사하라(임대인) · 경기도 파주시 미래로 369-27 201호 · 010-2356-8836");
+  body.appendParagraph("수신: " + data.tenantName + " 귀하");
+  body.appendParagraph("");
+  body.appendTable([
+    ["계약번호", data.contractNo],
+    ["임차인", data.tenantName + (data.tenantBirth ? " (생년월일: " + data.tenantBirth + ")" : "")],
+    ["계약 취소(종료) 일자", data.endDate],
+    ["취소(종료) 사유", data.reason],
+    ["환불 금액", data.refundAmount != null ? Number(data.refundAmount).toLocaleString() + "원" : "-"],
+  ]);
+  body.appendParagraph("");
+  body.appendParagraph(
+    "위와 같이 귀하와 체결한 비상주오피스 이용계약(계약번호 " + data.contractNo + ")이 취소(종료)되어 환불 처리되었음을 통지합니다. " +
+    "본 계약서 원본 및 사본은 이 통지와 동시에 효력을 상실하며, 귀하는 이를 사업자등록, 사업자등록 정정, 사업장 소재지 변경 등 " +
+    "어떠한 목적으로도 다시 사용할 수 없습니다. 무효화된 계약서를 재사용하여 사업자등록 등을 시도하는 경우 이는 사문서의 " +
+    "부정사용에 해당할 수 있으며, 이로 인하여 임대인에게 발생하는 손해에 대하여 귀하가 민형사상 책임을 집니다.",
+  );
+  body.appendParagraph("");
+  body.appendParagraph(todayStr_() + "  주식회사 사하라").setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
+  doc.saveAndClose();
+  return docToDriveFile_(doc.getId(), `계약취소통지서_${data.contractNo}.pdf`);
+}
+
+/** 사업장 사용동의 철회 통지서 — 관할 세무서 제출용(직원이 직접 발송). 임차인에게도 참고용으로 함께 보낸다.
+ *  data: { contractNo, tenantName, tenantBirth, endDate, reason } */
+function generateWithdrawalNoticePdf_(data) {
+  const doc = DocumentApp.create(`사업장사용동의철회통지서_${data.contractNo}`);
+  const body = doc.getBody();
+  body.appendParagraph("사업장 사용동의 철회 통지서").setHeading(DocumentApp.ParagraphHeading.TITLE).setAlignment(DocumentApp.HorizontalAlignment.CENTER);
+  body.appendParagraph("");
+  body.appendParagraph("수신: 관할 세무서 (담당자 기재)");
+  body.appendParagraph("발신: 주식회사 사하라(임대인) · 경기도 파주시 미래로 369-27 201호 · 010-2356-8836");
+  body.appendParagraph("");
+  body.appendParagraph("제목: 비상주오피스 임대차계약 무효화 및 사업장 사용동의 철회 통지");
+  body.appendParagraph("");
+  body.appendTable([
+    ["계약번호", data.contractNo],
+    ["임차인(신청인)", data.tenantName + (data.tenantBirth ? " (생년월일: " + data.tenantBirth + ")" : "")],
+    ["사업장 소재지", "경기도 파주시 미래로 369-27 201호"],
+    ["계약 종료(무효화) 일자", data.endDate],
+    ["종료 사유", data.reason],
+  ]);
+  body.appendParagraph("");
+  body.appendParagraph(
+    "위 계약은 상기 일자로 환불 또는 종료·무효 처리되었으며, 이에 따라 임차인이 위 주소지를 사업장 소재지로 사용하는 것에 대한 " +
+    "본인(임대인)의 동의는 전부 철회되었음을 통지합니다. 향후 위 임차인이 동일 계약서 또는 동일 주소지를 사업자등록, " +
+    "사업자등록 정정, 사업장 소재지 변경 등의 목적으로 다시 사용하는 경우, 이는 본인의 동의 없이 이루어지는 것임을 알려드립니다.",
+  );
+  body.appendParagraph("");
+  body.appendParagraph(todayStr_() + "  주식회사 사하라 (직인)").setAlignment(DocumentApp.HorizontalAlignment.RIGHT);
+  doc.saveAndClose();
+  return docToDriveFile_(doc.getId(), `사업장사용동의철회통지서_${data.contractNo}.pdf`);
+}
+
+/** DocumentApp 으로 만든 구글문서를 PDF로 변환해 Drive에 저장하고(원본 문서는 삭제), 공유 링크를 돌려준다. */
+function docToDriveFile_(docId, pdfName) {
+  const pdfBlob = DriveApp.getFileById(docId).getAs("application/pdf");
+  const folder = getOrCreateFolder_(NOTICE_DRIVE_FOLDER_NAME);
+  const pdfFile = folder.createFile(pdfBlob).setName(pdfName);
+  pdfFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  DriveApp.getFileById(docId).setTrashed(true); // 원본 구글문서는 필요 없으니 지운다(PDF만 남김)
+  return pdfFile.getUrl();
 }
 
 function findRowByContractNo_(sheet, contractNo) {
@@ -628,6 +715,9 @@ function menuReturnDeposit_() {
     const penaltyCell = sheet.getRange(row, header.indexOf("지연손해금(차감액)") + 1).getValue();
     const penalty = Number(penaltyCell) || 0;
     const refundAmount = 50000 - penalty;
+    const tenantName = sheet.getRange(row, header.indexOf("성명") + 1).getValue();
+    const tenantBirth = sheet.getRange(row, header.indexOf("생년월일") + 1).getValue();
+    const tenantEmail = sheet.getRange(row, header.indexOf("이메일") + 1).getValue();
 
     const resp = ui.prompt(
       "보증금 반환·계약종료 처리 — " + contractNo,
@@ -642,7 +732,37 @@ function menuReturnDeposit_() {
     setCellByLabel_(sheet, row, header, "계약종료처리일", returnedStr);
     setCellByLabel_(sheet, row, header, "상태", "계약종료(완료)");
 
-    ui.alert("계약종료 처리 완료: " + contractNo + "\n보증금 반환액 " + refundAmount.toLocaleString() + "원, 처리일 " + returnedStr);
+    const reason = "계약기간 만료 및 퇴실 처리 완료";
+    const cancelUrl = generateCancellationNoticePdf_({
+      contractNo, tenantName, tenantBirth, endDate: returnedStr, reason, refundAmount,
+    });
+    const withdrawUrl = generateWithdrawalNoticePdf_({
+      contractNo, tenantName, tenantBirth, endDate: returnedStr, reason,
+    });
+    setCellByLabel_(sheet, row, header, "계약취소통지서", cancelUrl);
+    setCellByLabel_(sheet, row, header, "세무서철회통지서", withdrawUrl);
+
+    if (tenantEmail) {
+      MailApp.sendEmail({
+        to: tenantEmail,
+        subject: "[OASIS] 계약종료 및 보증금 반환 완료 안내 (" + contractNo + ")",
+        htmlBody:
+          "<p>" + tenantName + "님, 이용보증금 반환이 완료되어 계약이 종료 처리되었습니다.</p>" +
+          "<p>반환액: " + refundAmount.toLocaleString() + "원</p>" +
+          "<p>첨부된 계약취소(종료)통지서와 사업장 사용동의 철회 통지서(세무서 제출용 참고)를 확인해주세요. " +
+          "본 계약서는 즉시 무효가 되며 재사용 시 민형사상 책임이 발생할 수 있습니다.</p>" +
+          "<p>이용해주셔서 감사합니다. 문의: 카카오톡 채널 또는 010-2356-8836</p>",
+        attachments: [
+          DriveAppFileFromUrl_(cancelUrl).getAs("application/pdf"),
+          DriveAppFileFromUrl_(withdrawUrl).getAs("application/pdf"),
+        ],
+      });
+    }
+
+    ui.alert(
+      "계약종료 처리 완료: " + contractNo + "\n보증금 반환액 " + refundAmount.toLocaleString() + "원, 처리일 " + returnedStr +
+      "\n\n계약취소통지서·세무서철회통지서 생성 및 임차인 발송 완료.",
+    );
   } catch (err) {
     ui.alert("오류: " + err.message);
   }
@@ -657,6 +777,9 @@ function menuProcessRejectionRefund_() {
     const totalPaid = Number(sheet.getRange(row, header.indexOf("입금신고액") + 1).getValue()) || 0;
     const noticeUrl = sheet.getRange(row, header.indexOf("반려통지서") + 1).getValue();
     const reasonNote = sheet.getRange(row, header.indexOf("반려사유메모") + 1).getValue();
+    const tenantName = sheet.getRange(row, header.indexOf("성명") + 1).getValue();
+    const tenantBirth = sheet.getRange(row, header.indexOf("생년월일") + 1).getValue();
+    const tenantEmail = sheet.getRange(row, header.indexOf("이메일") + 1).getValue();
 
     const resp = ui.prompt(
       "사업자등록 반려환불 처리 — " + contractNo,
@@ -668,14 +791,51 @@ function menuProcessRejectionRefund_() {
     );
     if (resp.getSelectedButton() !== ui.Button.OK) return;
     const refundedStr = resp.getResponseText().trim() || todayStr_();
+    const reason = "사업자등록 반려로 인한 전액 환불" + (reasonNote ? " (" + reasonNote + ")" : "");
 
     setCellByLabel_(sheet, row, header, "반려환불일", refundedStr);
     setCellByLabel_(sheet, row, header, "상태", "계약해지(반려환불완료)");
 
-    ui.alert("반려환불 처리 완료: " + contractNo + "\n환불액 " + totalPaid.toLocaleString() + "원, 처리일 " + refundedStr);
+    const cancelUrl = generateCancellationNoticePdf_({
+      contractNo, tenantName, tenantBirth, endDate: refundedStr, reason, refundAmount: totalPaid,
+    });
+    const withdrawUrl = generateWithdrawalNoticePdf_({
+      contractNo, tenantName, tenantBirth, endDate: refundedStr, reason,
+    });
+    setCellByLabel_(sheet, row, header, "계약취소통지서", cancelUrl);
+    setCellByLabel_(sheet, row, header, "세무서철회통지서", withdrawUrl);
+
+    if (tenantEmail) {
+      MailApp.sendEmail({
+        to: tenantEmail,
+        subject: "[OASIS] 계약 취소 및 환불 완료 안내 (" + contractNo + ")",
+        htmlBody:
+          "<p>" + tenantName + "님, 사업자등록 반려로 인한 환불이 처리되어 계약이 취소되었습니다.</p>" +
+          "<p>환불액: " + totalPaid.toLocaleString() + "원</p>" +
+          "<p>첨부된 계약취소통지서와 사업장 사용동의 철회 통지서(세무서 제출용 참고)를 확인해주세요. " +
+          "본 계약서는 즉시 무효가 되며 재사용 시 민형사상 책임이 발생할 수 있습니다.</p>" +
+          "<p>문의: 카카오톡 채널 또는 010-2356-8836</p>",
+        attachments: [
+          DriveAppFileFromUrl_(cancelUrl).getAs("application/pdf"),
+          DriveAppFileFromUrl_(withdrawUrl).getAs("application/pdf"),
+        ],
+      });
+    }
+
+    ui.alert(
+      "반려환불 처리 완료: " + contractNo + "\n환불액 " + totalPaid.toLocaleString() + "원, 처리일 " + refundedStr +
+      "\n\n계약취소통지서·세무서철회통지서 생성 및 임차인 발송 완료.\n세무서철회통지서는 담당자가 직접 관할 세무서에 제출해주세요.",
+    );
   } catch (err) {
     ui.alert("오류: " + err.message);
   }
+}
+
+/** Drive 공유 링크(getUrl() 로 만든 /file/d/<id>/view 형태)에서 파일 객체를 다시 얻는다. */
+function DriveAppFileFromUrl_(url) {
+  const m = /\/file\/d\/([^/]+)/.exec(url || "");
+  if (!m) throw new Error("잘못된 Drive 링크입니다: " + url);
+  return DriveApp.getFileById(m[1]);
 }
 
 function doPost(e) {
@@ -787,4 +947,70 @@ function _cleanupLegacyColumns() {
     }
   }
   Logger.log("삭제된 컬럼: " + removed.join(", "));
+}
+
+/**
+ * 1회용 설정 함수 — 상태에 따라 행 전체를 색으로 구분되게 조건부 서식을 건다.
+ * 편집기 상단 드롭다운에서 이 함수(_setupConditionalFormatting)를 선택하고 ▶ 실행.
+ * 컬럼을 나중에 추가/삭제/재배치하면 라벨 위치가 바뀌므로, 그런 경우 다시 실행해야 규칙이 맞는다.
+ *
+ * 색 규칙:
+ *  - 회색(흐리게): 계약종료(완료) · 계약해지(반려환불완료) — 다 끝나서 더 안 봐도 되는 건
+ *  - 빨강(굵게): 담당자 처리가 밀려있는 것 — 재계약요청/반려환불요청 대기중, 퇴실확인했는데 증빙 안 들어옴,
+ *               증빙 확인됐는데 보증금 아직 안 돌려줌
+ *  - 주황: 종료일이 10일 이내로 임박했는데 아직 재계약/만료 선택을 안 한 활성 계약
+ */
+function _setupConditionalFormatting() {
+  const sheet = getMainSheet_();
+  ensureHeader_(sheet);
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const colOf = (label) => colLetter_(header.indexOf(label));
+
+  const statusCol = colOf("상태");
+  const endDateCol = colOf("희망종료일");
+  const proofCol = colOf("사업자이전증빙제출일");
+  const depositReturnedCol = colOf("보증금반환일");
+
+  const numRows = Math.max(sheet.getMaxRows() - 1, 999);
+  const range = sheet.getRange(2, 1, numRows, header.length);
+
+  const rules = [
+    SpreadsheetApp.newConditionalFormatRule()
+      .setRanges([range])
+      .whenFormulaSatisfied(
+        `=OR($${statusCol}2="계약종료(완료)",$${statusCol}2="계약해지(반려환불완료)")`,
+      )
+      .setBackground("#F0F0F0")
+      .setFontColor("#9E9E9E")
+      .build(),
+
+    SpreadsheetApp.newConditionalFormatRule()
+      .setRanges([range])
+      .whenFormulaSatisfied(
+        `=OR(` +
+          `$${statusCol}2="재계약 요청(담당자 확인 필요)",` +
+          `$${statusCol}2="사업자등록반려 환불요청(담당자 확인 필요)",` +
+          `AND($${statusCol}2="계약만료 확인(퇴실 절차 진행)",$${proofCol}2=""),` +
+          `AND($${statusCol}2="사업자등록 이전증빙 확인완료",$${depositReturnedCol}2="")` +
+        `)`,
+      )
+      .setBackground("#FFCDD2")
+      .setFontColor("#B71C1C")
+      .setBold(true)
+      .build(),
+
+    SpreadsheetApp.newConditionalFormatRule()
+      .setRanges([range])
+      .whenFormulaSatisfied(
+        `=AND($${statusCol}2="계약서 발송완료",$${endDateCol}2<>"",($${endDateCol}2-TODAY())<=10,($${endDateCol}2-TODAY())>=0)`,
+      )
+      .setBackground("#FFE0B2")
+      .setFontColor("#E65100")
+      .build(),
+  ];
+
+  sheet.setConditionalFormatRules(rules);
+  SpreadsheetApp.getUi().alert(
+    "조건부 서식 설정 완료\n회색: 종료/완료된 계약\n빨강: 담당자 처리 지연\n주황: 종료 10일 이내 임박(미선택)",
+  );
 }
