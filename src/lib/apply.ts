@@ -267,6 +267,8 @@ export type RenewalPayload = {
   tenantName: string;
   tenantEmail: string;
   endDate: string;
+  monthlyRent: number;
+  roomNo: string;
   which: string;
   exp: number;
 };
@@ -297,6 +299,8 @@ export type EndingSoonContract = {
   name: string;
   email: string;
   endDate: string;
+  monthlyRent: number;
+  roomNo: string;
   which: string;
 };
 
@@ -330,8 +334,8 @@ export async function markReminderSent(contractNo: string, which: string): Promi
 export async function recordRenewalChoice(
   contractNo: string,
   choice: string,
-  extra?: { desiredMonths?: number; proposedEndDate?: string },
-): Promise<void> {
+  extra?: { desiredMonths?: number; proposedEndDate?: string; totalPaid?: number; signatureDataUrl?: string },
+): Promise<{ signatureUrl?: string }> {
   const url = must("GAS_WEBHOOK_URL");
   const res = await fetch(url, {
     method: "POST",
@@ -340,6 +344,7 @@ export async function recordRenewalChoice(
     redirect: "follow",
   });
   if (!res.ok) throw new Error(`갱신선택 기록 실패: ${await res.text().catch(() => "")}`);
+  return (await res.json().catch(() => ({}))) as { signatureUrl?: string };
 }
 
 export type RenewApprovePayload = {
@@ -348,6 +353,10 @@ export type RenewApprovePayload = {
   tenantEmail: string;
   currentEndDate: string;
   proposedEndDate: string;
+  monthlyRent: number;
+  roomNo: string;
+  totalPaid: number;
+  signatureUrl: string;
   exp: number;
 };
 
@@ -373,12 +382,12 @@ export function verifyRenewApproveToken(token: string): RenewApprovePayload | nu
 }
 
 /** 재계약이 담당자 승인으로 확정됐을 때: 종료일 갱신 + 알림/선택 기록 초기화. */
-export async function confirmRenewal(contractNo: string, newEndDate: string): Promise<void> {
+export async function confirmRenewal(contractNo: string, newEndDate: string, totalPaid: number): Promise<void> {
   const url = must("GAS_WEBHOOK_URL");
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "confirmRenewal", contractNo, newEndDate }),
+    body: JSON.stringify({ action: "confirmRenewal", contractNo, newEndDate, totalPaid }),
     redirect: "follow",
   });
   if (!res.ok) throw new Error(`재계약 확정 처리 실패: ${await res.text().catch(() => "")}`);

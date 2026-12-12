@@ -8,6 +8,8 @@ import {
 } from "@/lib/apply";
 import { SITE_URL } from "@/lib/site";
 
+const OASIS_BANK_INFO = "KB국민은행 824201-00-092851 (예금주: 주식회사 사하라)";
+
 function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToken>) {
   if (!data) {
     return `<html><body style="font-family:sans-serif;text-align:center;padding:60px;">
@@ -30,12 +32,23 @@ function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToke
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     .note { font-size: 12px; color: #8A8070; margin-top: 14px; text-align: center; }
 
-    #renewPanel { display: none; margin-top: 18px; background: #F5F1E8; border-radius: 12px; padding: 16px; }
-    #renewPanel label { font-size: 13px; font-weight: 700; display: block; margin-bottom: 6px; }
+    #renewPanel { display: none; }
+    #renewPanel label { font-size: 13px; font-weight: 700; display: block; margin-bottom: 6px; margin-top: 14px; }
     #renewPanel select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 15px; }
     #renewPanel .preview { margin-top: 10px; font-size: 14px; }
     #renewPanel .preview b { color: #7A9D7C; }
-    #btnSendRenew { margin-top: 14px; background: #7A9D7C; color: #fff; }
+    .pay-card { background: #FDF1E7; border: 1px solid #E8C9A3; border-radius: 10px; padding: 14px; margin-top: 14px; font-size: 14px; color: #8A5A2B; line-height: 1.6; }
+    .pay-card .amount { font-size: 18px; font-weight: 800; color: #B45309; }
+    .check-line { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; font-size: 14px; line-height: 1.5; }
+    .check-line input { width: 18px; height: 18px; margin-top: 2px; flex: none; }
+    .sigbox { border: 1px solid #ccc; border-radius: 8px; margin-top: 8px; background: #fff; }
+    canvas#sigPad { width: 100%; height: 110px; touch-action: none; display: block; }
+    .sig-actions { display: flex; justify-content: flex-end; margin-top: 6px; }
+    .sig-actions button { width: auto; padding: 6px 12px; font-size: 12px; background: #fff; color: #6B6155; border: 1px solid #D8CFBF; margin: 0; }
+    .btn-row { display: flex; gap: 10px; margin-top: 16px; }
+    .btn-row button { margin-top: 0; }
+    #btnBack { background: #fff; color: #6B6155; border: 2px solid #D8CFBF; flex: 1; }
+    #btnSendRenew { background: #7A9D7C; flex: 2; }
 
     #doneBox { display: none; text-align: center; padding: 40px 10px; }
     #doneBox .check { width: 84px; height: 84px; margin: 0 auto 20px; border-radius: 50%; background: #7A9D7C; display: flex; align-items: center; justify-content: center; }
@@ -54,12 +67,12 @@ function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToke
       <div><b>계약 종료일</b> ${data.endDate}</div>
     </div>
     <p>계약 종료일이 ${data.which} 다가옵니다. 아래 중 하나를 선택해주세요.</p>
-    <div class="choices">
+    <div class="choices" id="choiceBtns">
       <button id="btnRenew">🔄 재계약을 희망합니다</button>
       <button id="btnEnd">📤 계약 만료 — 퇴실하겠습니다</button>
     </div>
 
-    <div id="renewPanel">
+    <form id="renewPanel">
       <label>희망 재계약 기간</label>
       <select id="months">
         <option value="1">1개월 연장</option>
@@ -68,10 +81,28 @@ function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToke
         <option value="12">12개월 연장</option>
       </select>
       <div class="preview">새 종료일(희망) → <b id="proposedEndPreview"></b></div>
-      <button id="btnSendRenew">재계약 요청 보내기</button>
-    </div>
 
-    <div class="note">선택 즉시 담당자에게 전달되며, 담당자가 확인 후 최종 확정 연락을 드립니다.</div>
+      <div class="pay-card">
+        재계약 기간 차임: <span class="amount" id="payAmount"></span><br>
+        아래 계좌로 입금해주세요.<br>
+        <b>${OASIS_BANK_INFO}</b>
+      </div>
+      <label class="check-line">
+        <input type="checkbox" id="paidChecked" required>
+        <span>위 계좌로 입금을 완료했습니다.</span>
+      </label>
+
+      <label>서명</label>
+      <div class="sigbox"><canvas id="sigPad"></canvas></div>
+      <div class="sig-actions"><button type="button" id="btnClearSig">지우기</button></div>
+
+      <div class="btn-row">
+        <button type="button" id="btnBack">← 뒤로</button>
+        <button type="submit" id="btnSendRenew">재계약 신청</button>
+      </div>
+    </form>
+
+    <div class="note">선택 즉시 담당자에게 전달되며, 담당자가 입금 확인 후 연장계약서를 발송합니다.</div>
   </div>
 
   <div id="doneBox">
@@ -85,9 +116,11 @@ function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToke
   <script>
     const token = ${JSON.stringify(token)};
     const endDate = ${JSON.stringify(data.endDate)};
+    const monthlyRent = ${data.monthlyRent};
     const formBox = document.getElementById('formBox');
     const doneBox = document.getElementById('doneBox');
     const errBox = document.getElementById('errBox');
+    const choiceBtns = document.getElementById('choiceBtns');
     const renewPanel = document.getElementById('renewPanel');
     const monthsSel = document.getElementById('months');
 
@@ -108,6 +141,8 @@ function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToke
     }
     function updatePreview() {
       document.getElementById('proposedEndPreview').textContent = computeProposedEnd();
+      const amount = Math.round(monthlyRent * Number(monthsSel.value) * 1.1);
+      document.getElementById('payAmount').textContent = amount.toLocaleString('ko-KR') + '원 (부가세 포함)';
     }
     monthsSel.addEventListener('change', updatePreview);
 
@@ -117,13 +152,55 @@ function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToke
     }
 
     document.getElementById('btnRenew').addEventListener('click', () => {
-      document.getElementById('btnRenew').style.display = 'none';
-      document.getElementById('btnEnd').style.display = 'none';
+      choiceBtns.style.display = 'none';
       renewPanel.style.display = 'block';
       updatePreview();
     });
 
-    document.getElementById('btnSendRenew').addEventListener('click', async () => {
+    document.getElementById('btnBack').addEventListener('click', () => {
+      renewPanel.style.display = 'none';
+      choiceBtns.style.display = 'flex';
+    });
+
+    // 서명 패드 (apply.html 과 동일 방식)
+    const canvas = document.getElementById('sigPad');
+    const ctx = canvas.getContext('2d');
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * 2;
+      canvas.height = rect.height * 2;
+      ctx.scale(2, 2);
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#1a1a1a';
+    }
+    resizeCanvas();
+    let drawing = false;
+    function pos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const p = e.touches ? e.touches[0] : e;
+      return { x: p.clientX - rect.left, y: p.clientY - rect.top };
+    }
+    canvas.addEventListener('mousedown', e => { drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); e.preventDefault(); });
+    canvas.addEventListener('mousemove', e => { if (!drawing) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); e.preventDefault(); });
+    window.addEventListener('mouseup', () => drawing = false);
+    canvas.addEventListener('touchstart', e => { drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); e.preventDefault(); }, { passive: false });
+    canvas.addEventListener('touchmove', e => { if (!drawing) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); e.preventDefault(); }, { passive: false });
+    canvas.addEventListener('touchend', () => drawing = false);
+    document.getElementById('btnClearSig').addEventListener('click', () => ctx.clearRect(0, 0, canvas.width, canvas.height));
+
+    function isSigBlank() {
+      const blank = document.createElement('canvas');
+      blank.width = canvas.width;
+      blank.height = canvas.height;
+      return canvas.toDataURL() === blank.toDataURL();
+    }
+
+    document.getElementById('renewPanel').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!document.getElementById('paidChecked').checked) { showErr('입금 완료 체크박스를 확인해주세요.'); return; }
+      if (isSigBlank()) { showErr('서명을 입력해주세요.'); return; }
       const btn = document.getElementById('btnSendRenew');
       btn.disabled = true;
       btn.textContent = '전송 중...';
@@ -131,23 +208,29 @@ function choicePageHtml(token: string, data: ReturnType<typeof verifyRenewalToke
         const res = await fetch('/api/apply/renewal', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token, choice: '재계약', desiredMonths: Number(monthsSel.value), proposedEndDate: computeProposedEnd() }),
+          body: JSON.stringify({
+            token,
+            choice: '재계약',
+            desiredMonths: Number(monthsSel.value),
+            proposedEndDate: computeProposedEnd(),
+            signatureDataUrl: canvas.toDataURL('image/png'),
+          }),
         });
         const json = await res.json();
         if (res.ok && json.ok) {
           formBox.style.display = 'none';
-          document.getElementById('doneTitle').textContent = '재계약 요청이 접수되었습니다';
-          document.getElementById('doneDesc').textContent = '담당자 확인 후 새 계약 종료일이 확정되면 이메일로 안내드립니다.';
+          document.getElementById('doneTitle').textContent = '재계약 신청이 접수되었습니다';
+          document.getElementById('doneDesc').textContent = '담당자가 입금 확인 후 연장계약서를 이메일로 발송해드립니다.';
           doneBox.style.display = 'block';
         } else {
           showErr(json.error || '처리 중 오류가 발생했습니다.');
           btn.disabled = false;
-          btn.textContent = '재계약 요청 보내기';
+          btn.textContent = '재계약 신청';
         }
       } catch (err) {
         showErr(String(err));
         btn.disabled = false;
-        btn.textContent = '재계약 요청 보내기';
+        btn.textContent = '재계약 신청';
       }
     });
 
@@ -211,11 +294,22 @@ export async function POST(req: Request) {
     if (choice === "재계약") {
       const desiredMonths = Number(body?.desiredMonths || 0);
       const proposedEndDate = String(body?.proposedEndDate || "");
+      const signatureDataUrl = String(body?.signatureDataUrl || "");
       if (!desiredMonths || !proposedEndDate) {
         return Response.json({ ok: false, error: "재계약 기간을 선택해주세요." }, { status: 400 });
       }
+      if (!signatureDataUrl.startsWith("data:")) {
+        return Response.json({ ok: false, error: "서명을 입력해주세요." }, { status: 400 });
+      }
+      // 금액은 클라이언트 입력을 신뢰하지 않고, 토큰에 담긴(서버가 서명 시 확정한) monthlyRent로 서버가 직접 계산한다.
+      const totalPaid = Math.round(data.monthlyRent * desiredMonths * 1.1);
 
-      await recordRenewalChoice(data.contractNo, choice, { desiredMonths, proposedEndDate });
+      const { signatureUrl } = await recordRenewalChoice(data.contractNo, choice, {
+        desiredMonths,
+        proposedEndDate,
+        totalPaid,
+        signatureDataUrl,
+      });
 
       const approveToken = signRenewApproveToken(
         {
@@ -224,13 +318,17 @@ export async function POST(req: Request) {
           tenantEmail: data.tenantEmail,
           currentEndDate: data.endDate,
           proposedEndDate,
+          monthlyRent: data.monthlyRent,
+          roomNo: data.roomNo,
+          totalPaid,
+          signatureUrl: signatureUrl || "",
         },
         14 * 24 * 60 * 60 * 1000,
       );
       const approveUrl = `${SITE_URL}/api/apply/renew-approve?token=${encodeURIComponent(approveToken)}`;
 
       await sendTelegramMessage(
-        `<b>[재계약 요청] ${data.contractNo}</b>\n성명: ${data.tenantName}\n현재 종료일: ${data.endDate}\n희망: +${desiredMonths}개월 → ${proposedEndDate}\n\n승인: ${approveUrl}`,
+        `<b>[재계약 요청] ${data.contractNo}</b>\n성명: ${data.tenantName}\n현재 종료일: ${data.endDate}\n희망: +${desiredMonths}개월 → ${proposedEndDate}\n💰 신고 입금액: ${totalPaid.toLocaleString("ko-KR")}원\n\n승인: ${approveUrl}`,
       );
 
       return Response.json({ ok: true, choice });

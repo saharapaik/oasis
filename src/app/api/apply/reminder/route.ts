@@ -34,6 +34,8 @@ export async function GET(req: Request) {
           tenantName: c.name,
           tenantEmail: c.email,
           endDate: c.endDate,
+          monthlyRent: c.monthlyRent,
+          roomNo: c.roomNo,
           which: c.which,
         },
         14 * 24 * 60 * 60 * 1000,

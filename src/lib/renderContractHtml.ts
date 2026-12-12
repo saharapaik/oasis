@@ -191,3 +191,39 @@ export function renderSubleaseHtml(d: ContractData): string {
 </div>
 </body></html>`;
 }
+
+export type RenewalDocData = {
+  contractNo: string;
+  tenantName: string;
+  roomNo: string;
+  oldEndDate: string;
+  newEndDate: string;
+  monthlyRent: number;
+  totalPaid: number;
+  tenantSignatureDataUrl: string;
+};
+
+export function renderRenewalHtml(d: RenewalDocData): string {
+  const todayK = fmtDateK(new Date().toISOString().slice(0, 10));
+  return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><style>${PAGE_CSS}</style></head><body>
+<div class="page">
+  <div class="doc-title">임대차계약 연장 합의서</div>
+  <div class="center small-note">원 계약번호 ${d.contractNo}</div>
+  <table class="info">
+    <tr><th>소재지</th><td colspan="3">경기도 파주시 미래로 369-27, 201호</td></tr>
+    <tr><th>임차 호실</th><td>${d.roomNo}호실</td><th>임차인</th><td>${d.tenantName}</td></tr>
+    <tr><th>기존 종료일</th><td>${fmtDateK(d.oldEndDate)}</td><th>연장 후 종료일</th><td>${fmtDateK(d.newEndDate)}</td></tr>
+    <tr><th>월 차임</th><td colspan="3">금 ${won(d.monthlyRent)}원(부가가치세 별도)</td></tr>
+  </table>
+  <div class="article">본 합의서는 위 원 계약(계약번호 ${d.contractNo})의 임대차기간을 ${fmtDateK(d.oldEndDate)}부터 ${fmtDateK(d.newEndDate)}까지 연장하기 위하여 임대인과 임차인이 체결한다.</div>
+  <div class="article">1. 임차인은 연장기간에 해당하는 차임 합계 금 ${won(d.totalPaid)}원(부가가치세 포함)을 본 합의서 체결 시 일시불로 지급하였으며, 임대인은 이를 수령하였음을 확인한다.</div>
+  <div class="article">2. 본 합의서에서 별도로 정하지 않은 사항은 원 계약서(계약번호 ${d.contractNo})의 내용을 그대로 따른다. 이용보증금, 사업자등록 이전 의무(제10조) 등 원 계약서상 임차인의 의무는 연장된 종료일을 기준으로 동일하게 적용된다.</div>
+  <div class="article">3. 당사자는 본 합의서를 전자문서로 작성하고 전자서명으로 체결할 수 있으며, 이 경우 전자문서 및 전자서명은 서면 및 자필서명·날인과 동일한 효력을 가짐을 상호 확인한다.</div>
+  <table class="sign-table">
+    <tr><th>임대인</th><td>상호: 주식회사 사하라 / 연락처: 010-2356-8836</td><td class="center"><img class="sigimg" src="${CORP_STAMP}" style="height:95px;width:95px;"></td></tr>
+    <tr><th>임차인</th><td>성명: ${d.tenantName}</td><td class="center"><img class="sigimg" src="${d.tenantSignatureDataUrl}"></td></tr>
+  </table>
+  <div class="page-foot">작성일: ${todayK}</div>
+</div>
+</body></html>`;
+}

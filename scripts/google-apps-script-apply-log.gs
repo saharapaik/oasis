@@ -51,6 +51,8 @@ const COLUMNS = [
   { key: "renewalChoiceAt", label: "선택일시" },
   { key: "desiredMonths", label: "재계약희망개월수" },
   { key: "proposedEndDate", label: "재계약희망종료일" },
+  { key: "renewalTotalPaid", label: "재계약입금신고액" },
+  { key: "renewalSignatureUrl", label: "재계약서명" },
   { key: "proofSubmittedAt", label: "사업자이전증빙제출일" }, // 메뉴 "이전증빙 확인 처리" 가 채움
   { key: "delayDays", label: "지연일수" },
   { key: "penaltyAmount", label: "지연손해금(차감액)" },
@@ -144,6 +146,7 @@ function findEndingSoon_(sheet) {
   const idx = {};
   COLUMNS.forEach((c) => { idx[c.key] = header.indexOf(c.label); });
   const today = new Date();
+  const tz = Session.getScriptTimeZone();
   const results = [];
   for (let i = 1; i < values.length; i++) {
     const row = values[i];
@@ -160,40 +163,13 @@ function findEndingSoon_(sheet) {
       contractNo: row[idx.contractNo],
       name: row[idx.name],
       email: row[idx.email],
-      endDate: row[idx.endDate],
+      endDate: Utilities.formatDate(endDate, tz, "yyyy-MM-dd"), // Date 객체일 수 있어 항상 깨끗한 문자열로 변환
+      monthlyRent: Number(row[idx.rent]) || 0,
+      roomNo: String(row[idx.roomNo] || ""),
       which,
     });
   }
   return results;
-}
-
-/** 임시 진단용 — findEndingSoon_ 이 왜 매칭을 못하는지 "계약서 발송완료" 전체 행에 대해 원인 데이터를 그대로 보여준다. */
-function debugEndingSoon_(sheet) {
-  const values = sheet.getDataRange().getValues();
-  const header = values[0] || [];
-  const idx = {};
-  COLUMNS.forEach((c) => { idx[c.key] = header.indexOf(c.label); });
-  const today = new Date();
-  const tz = Session.getScriptTimeZone();
-  const rows = [];
-  for (let i = 1; i < values.length; i++) {
-    const row = values[i];
-    if (row[idx.status] !== "계약서 발송완료") continue;
-    const raw = row[idx.endDate];
-    const endDate = parseDate_(raw);
-    rows.push({
-      contractNo: row[idx.contractNo],
-      endDateRaw: String(raw),
-      endDateType: Object.prototype.toString.call(raw),
-      endDateParsed: endDate ? Utilities.formatDate(endDate, tz, "yyyy-MM-dd") : null,
-      todayComputed: Utilities.formatDate(today, tz, "yyyy-MM-dd"),
-      scriptTimeZone: tz,
-      diffDays: endDate ? daysBetween_(today, endDate) : null,
-      renewalChoice: idx.renewalChoice >= 0 ? row[idx.renewalChoice] : null,
-      reminder10At: idx.reminder10At >= 0 ? String(row[idx.reminder10At]) : null,
-    });
-  }
-  return rows;
 }
 
 function markReminderSent_(sheet, data) {
@@ -215,6 +191,12 @@ function recordRenewalChoice_(sheet, data) {
   const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   const row = findRowByContractNo_(sheet, data.contractNo);
   if (row === -1) return { ok: false, error: "계약번호를 찾을 수 없습니다: " + data.contractNo };
+
+  let signatureUrl = "";
+  if (data.signatureDataUrl) {
+    signatureUrl = saveImageFile_(data.signatureDataUrl, `${data.contractNo}_재계약서명`);
+  }
+
   const updates = {
     갱신선택: data.choice,
     선택일시: new Date().toISOString(),
@@ -222,12 +204,14 @@ function recordRenewalChoice_(sheet, data) {
   };
   if (data.desiredMonths !== undefined) updates["재계약희망개월수"] = data.desiredMonths;
   if (data.proposedEndDate !== undefined) updates["재계약희망종료일"] = data.proposedEndDate;
+  if (data.totalPaid !== undefined) updates["재계약입금신고액"] = data.totalPaid;
+  if (signatureUrl) updates["재계약서명"] = signatureUrl;
   Object.keys(updates).forEach((label) => {
     if (updates[label] === undefined) return;
     const col = header.indexOf(label);
     if (col >= 0) sheet.getRange(row, col + 1).setValue(updates[label]);
   });
-  return { ok: true };
+  return { ok: true, signatureUrl };
 }
 
 /** 임차인이 제출한 재계약 희망기간을 담당자가 승인·확정했을 때: 종료일 갱신 + 알림/선택 기록 초기화. */
@@ -241,12 +225,17 @@ function confirmRenewal_(sheet, data) {
   };
   set_("희망종료일", data.newEndDate);
   set_("상태", "계약서 발송완료");
+  if (data.totalPaid !== undefined) {
+    set_("입금확인", `${Number(data.totalPaid).toLocaleString()}원 확인(담당자, 재계약)`);
+  }
   set_("10일전알림", "");
   set_("3일전알림", "");
   set_("갱신선택", "");
   set_("선택일시", "");
   set_("재계약희망개월수", "");
   set_("재계약희망종료일", "");
+  set_("재계약입금신고액", "");
+  set_("재계약서명", "");
   return { ok: true };
 }
 
@@ -480,10 +469,6 @@ function doPost(e) {
   if (data.action === "findEndingSoon") {
     const results = findEndingSoon_(sheet);
     return ContentService.createTextOutput(JSON.stringify({ ok: true, results })).setMimeType(ContentService.MimeType.JSON);
-  }
-  if (data.action === "debugEndingSoon") {
-    const rows = debugEndingSoon_(sheet);
-    return ContentService.createTextOutput(JSON.stringify({ ok: true, rows })).setMimeType(ContentService.MimeType.JSON);
   }
   if (data.action === "markReminderSent") {
     const result = markReminderSent_(sheet, data);
