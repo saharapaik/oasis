@@ -17,8 +17,8 @@ const OASIS_BANK_INFO = "KB국민은행 824201-00-092851 (예금주: 주식회�
  */
 const PLAN_OPTIONS = [
   { label: "단기형 · 3개월 계약 (월 25,000원)", months: 3, rent: 25000 },
-  { label: "단기형 · 2개월 계약 (월 29,000원)", months: 2, rent: 29000 },
-  { label: "단기형 · 1개월 계약 (월 35,000원)", months: 1, rent: 35000 },
+  { label: "단기형 · 2개월 계약 (월 32,000원)", months: 2, rent: 32000 },
+  { label: "단기형 · 1개월 계약 (월 39,000원)", months: 1, rent: 39000 },
   { label: "베이직 · 2년 계약 (월 15,000원)", months: 24, rent: 15000 },
   { label: "베이직 · 1년 계약 (월 18,000원)", months: 12, rent: 18000 },
   { label: "베이직 · 6개월 계약 (월 22,000원)", months: 6, rent: 22000 },
