@@ -1,6 +1,8 @@
 User-agent: *
 Allow: /
 Disallow: /coupon-template.html
+Disallow: /tools/
+Disallow: /apply.html
 
 Sitemap: https://oasis-study.vercel.app/sitemap.xml
 

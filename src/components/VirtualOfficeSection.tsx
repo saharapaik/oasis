@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import TrackedLink from "./TrackedLink";
+import { OFFICE_DEPOSIT } from "@/lib/site";
 
 export default function VirtualOfficeSection() {
   return (
@@ -58,8 +59,8 @@ export default function VirtualOfficeSection() {
                 <p className="text-[#6B5D52]">사업자등록 지원</p>
               </div>
               <div>
-                <div className="text-4xl font-bold text-[#7A9D7C] mb-2">0원</div>
-                <p className="text-[#6B5D52]">보증금·위약금</p>
+                <div className="text-4xl font-bold text-[#7A9D7C] mb-2">{OFFICE_DEPOSIT}</div>
+                <p className="text-[#6B5D52]">이용보증금(환급) · 위약금 없음</p>
               </div>
               <div>
                 <div className="text-4xl font-bold text-[#7A9D7C] mb-2">20%</div>

@@ -8,7 +8,7 @@ import JsonLd from "@/components/JsonLd";
 import PostCard from "@/components/blog/PostCard";
 import TrackedLink from "@/components/TrackedLink";
 import { POSTS } from "@/lib/blog";
-import { OG_BASE, BIZ, OFFICE_PLANS, OFFICE_MIN_PRICE, SITE_URL } from "@/lib/site";
+import { OG_BASE, BIZ, OFFICE_PLANS, OFFICE_MIN_PRICE, OFFICE_DEPOSIT, SITE_URL } from "@/lib/site";
 
 /**
  * 비상주사무실 페이지 — 2026-11-12 리뉴얼.
@@ -18,7 +18,7 @@ import { OG_BASE, BIZ, OFFICE_PLANS, OFFICE_MIN_PRICE, SITE_URL } from "@/lib/si
  */
 export const metadata: Metadata = {
   title: `파주 운정 비상주사무실 임대 | 사업자등록 주소 월 ${OFFICE_MIN_PRICE}부터 OASIS`,
-  description: `파주 운정신도시 비상주사무실 임대. 사업자등록·법인설립 가능한 사업장 주소를 월 ${OFFICE_MIN_PRICE}부터. 임대차계약서 당일 발급, 세무서 실사 응대, 반려 시 전액 환불, 보증금·위약금 없음. 과밀억제권역 밖이라 법인 등록면허세 중과 없음. 경기도 파주시 미래로 369-27.`,
+  description: `파주 운정신도시 비상주사무실 임대. 사업자등록·법인설립 가능한 사업장 주소를 월 ${OFFICE_MIN_PRICE}부터. 임대차계약서 당일 발급, 세무서 실사 응대, 반려 시 전액 환불, 이용보증금 ${OFFICE_DEPOSIT}(계약종료 시 환급)·위약금 없음. 과밀억제권역 밖이라 법인 등록면허세 중과 없음. 경기도 파주시 미래로 369-27.`,
   alternates: { canonical: "/virtual-office" },
   openGraph: {
     ...OG_BASE,
@@ -40,7 +40,11 @@ const faq = [
   },
   {
     q: "월 요금은 얼마인가요?",
-    a: "베이직은 2년 계약 시 월 15,000원, 1년 18,000원, 6개월 22,000원, 3개월 25,000원입니다. 법인용 스탠다드는 2년 21,000원·1년 25,000원, 프리미엄은 2년 30,000원·1년 35,000원입니다. 부가세 별도, 보증금 없음, 세금계산서를 발행합니다.",
+    a: `베이직은 2년 계약 시 월 15,000원, 1년 18,000원, 6개월 22,000원, 3개월 25,000원입니다. 법인용 스탠다드는 2년 21,000원·1년 25,000원, 프리미엄은 2년 30,000원·1년 35,000원입니다. 부가세 별도, 세금계산서를 발행하며, 이용보증금 ${OFFICE_DEPOSIT}이 별도로 있습니다(계약 종료 시 반환).`,
+  },
+  {
+    q: "이용보증금은 왜 받고, 언제 돌려받나요?",
+    a: `계약 종료 후 사업자등록 주소 이전 등 마무리 처리가 끝나면 전액 환급계좌로 돌려드립니다. 미납 임차료나 손해가 없으면 특별한 조건 없이 반환되는, 다른 임대 계약과 같은 일반적인 보증금입니다.`,
   },
   {
     q: "최소 계약 기간은 어떻게 되나요?",
@@ -52,7 +56,7 @@ const faq = [
   },
   {
     q: "사업자등록이 안 나오면 어떻게 되나요?",
-    a: "계약 전에 업종을 확인하고 진행하는데도 세무서가 등록을 반려하면 계약금 전액을 환불합니다. 세무서의 사업장 확인 전화와 방문은 상주 운영자가 응대합니다.",
+    a: "계약 전에 업종을 확인하고 진행하는데도 세무서가 등록을 반려하면, 반려 통지(홈택스 처리내역 또는 세무서 문서)를 확인한 뒤 이용보증금을 포함한 계약금 전액을 환불합니다. 이때 계약서는 즉시 무효 처리되어 이후 사업자등록에 재사용할 수 없습니다. 세무서의 사업장 확인 전화와 방문은 상주 운영자가 응대합니다.",
   },
   {
     q: "법인 설립이나 세무는 누가 도와주나요?",
@@ -190,7 +194,7 @@ export default function VirtualOfficePage() {
           </TrackedLink>
         </div>
         <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[#6B5D52]">
-          {["임대차계약서 당일 발급", "세무서 실사 응대", "반려 시 전액 환불", "보증금·위약금 없음", "비대면 계약"].map((t) => (
+          {["임대차계약서 당일 발급", "세무서 실사 응대", "반려 시 전액 환불", `이용보증금 ${OFFICE_DEPOSIT}(환급)`, "위약금 없음", "비대면 계약"].map((t) => (
             <li key={t} className="flex items-center gap-1.5">
               <span className="text-[#7A9D7C]">✓</span>
               {t}
@@ -228,7 +232,7 @@ export default function VirtualOfficePage() {
                   [`월 ${OFFICE_MIN_PRICE}부터`, "하루 500원꼴. 파주 시세 월 1만~3만 원대. 실제 사무실의 10분의 1 이하."],
                   ["집 주소 비공개", "쇼핑몰·세금계산서·계약서에 상업용 건물 주소가 찍힙니다."],
                   ["법인 설립 세금 1/3", "파주는 성장관리권역. 서울·고양의 등록면허세 중과가 없습니다."],
-                  ["반려 시 전액 환불", "업종 확인 후 계약하고, 세무서가 등록을 거절하면 계약금을 돌려드립니다."],
+                  ["반려 시 전액 환불", "업종 확인 후 계약하고, 세무서가 등록을 거절하면 이용보증금을 포함한 계약금을 돌려드립니다."],
                 ].map(([term, desc]) => (
                   <div key={term}>
                     <dt className="mb-1 text-xl font-bold text-[#7A9D7C]">{term}</dt>
@@ -246,7 +250,7 @@ export default function VirtualOfficePage() {
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <h2 className="mb-4 text-3xl font-bold text-[#5D4E37] md:text-4xl">파주 비상주사무실 요금</h2>
           <p className="mb-12 text-lg text-[#6B5D52]">
-            2년 계약 기준 월 요금, 부가세 별도, 보증금 없음. 1년·6개월·3개월 요금은 카드 안에 있습니다. 법인사업자는 등기 서류가 포함된 스탠다드부터 선택하세요.
+            2년 계약 기준 월 요금, 부가세 별도. 이용보증금 {OFFICE_DEPOSIT}은 계약 종료 시 환급계좌로 돌려드립니다. 1년·6개월·3개월 요금은 카드 안에 있습니다. 법인사업자는 등기 서류가 포함된 스탠다드부터 선택하세요.
           </p>
 
           <div className="grid gap-8 md:grid-cols-3">
@@ -315,7 +319,7 @@ export default function VirtualOfficePage() {
               <tbody className="divide-y divide-[#EFEAE0] text-[#5D4E37]">
                 {[
                   ["월 비용", "0원", `${OFFICE_MIN_PRICE}~`, "15만~40만 원", "50만 원~ + 관리비"],
-                  ["보증금", "—", "없음", "1~2개월치", "500만~1,000만 원"],
+                  ["보증금", "—", `${OFFICE_DEPOSIT}(환급)`, "1~2개월치", "500만~1,000만 원"],
                   ["집 주소 공개", "공개됨", "비공개", "비공개", "비공개"],
                   ["집주인 동의", "전·월세는 필요", "불필요", "불필요", "불필요"],
                   ["법인 본점", "동의 필요", "가능", "가능", "가능"],

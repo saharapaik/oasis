@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OASIS 비상주오피스 비대면 계약 신청</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    background: #F5F7F4;
+    margin: 0;
+    padding: 24px 16px 80px;
+    color: #3C332A;
+    font-size: 15px;
+    line-height: 1.65;
+  }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 20px; color: #5D4E37; margin: 0 0 6px; }
+  .sub { color: #8B6F47; font-size: 13px; margin-bottom: 24px; }
+  .card { background: #fff; border-radius: 14px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .card h2 { font-size: 15px; color: #5D4E37; margin: 0 0 12px; }
+  label { display: block; font-size: 13px; color: #6B5D52; margin-top: 12px; margin-bottom: 4px; }
+  input[type=text], input[type=tel], input[type=date], input[type=number] {
+    width: 100%; padding: 10px; border: 1px solid #D4C9B8; border-radius: 8px; font-size: 15px; font-family: inherit;
+  }
+  .row2 { display: flex; gap: 8px; }
+  .row2 > div { flex: 1; }
+  button {
+    cursor: pointer; border: none; border-radius: 8px; padding: 10px 14px; font-size: 14px; font-weight: 700;
+  }
+  .btn-primary { background: #7A9D7C; color: #fff; }
+  .btn-primary:disabled { background: #c9d4c8; cursor: not-allowed; }
+  .btn-ghost { background: #F5F1E8; color: #5D4E37; }
+  .hint { font-size: 12px; color: #999; margin-top: 4px; }
+  .warn { font-size: 12px; color: #b8420a; margin-top: 4px; }
+  .ok { font-size: 12px; color: #2E7D32; margin-top: 4px; }
+  .sigbox { border: 1px dashed #bbb; border-radius: 8px; background: #fafafa; margin-top: 6px; }
+  canvas#sigPad { width: 100%; height: 120px; touch-action: none; display: block; }
+  .consent { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; font-size: 13px; }
+  .consent input { width: auto; margin-top: 3px; }
+  .submit-bar { position: sticky; bottom: 0; background: #F5F7F4; padding-top: 10px; }
+  #result { display: none; text-align: center; padding: 40px 20px; }
+  #result.show { display: block; }
+  #formArea.hide { display: none; }
+  .step-badge { display:inline-block; background:#7A9D7C; color:#fff; font-size:11px; padding:2px 8px; border-radius:999px; margin-right:6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>OASIS 비상주오피스 비대면 계약 신청</h1>
+  <p class="sub">아래 정보를 입력하고 본인확인까지 마치면, 담당자가 확인 후 계약서를 보내드립니다. 작성하신 사진·서명은 담당자에게만 전달되며 홈페이지에 공개되지 않습니다.</p>
+
+  <div id="formArea">
+    <div class="card">
+      <h2>1. 신청자 정보</h2>
+      <label>성명</label><input type="text" id="tenantName">
+      <label>생년월일</label><input type="date" id="tenantBirth">
+      <label>주소</label><input type="text" id="tenantAddress" placeholder="사업자등록상 주민등록 주소">
+    </div>
+
+    <div class="card">
+      <h2>2. 희망 계약 조건</h2>
+      <div class="row2">
+        <div><label>희망 호실(선택)</label><input type="text" id="roomNo" placeholder="모르면 비워두세요"></div>
+        <div><label>희망 월 임대료</label><input type="text" id="monthlyRent" placeholder="예: 25000"></div>
+      </div>
+      <div class="row2">
+        <div><label>희망 시작일</label><input type="date" id="startDate"></div>
+        <div><label>희망 종료일</label><input type="date" id="endDate"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. 이용보증금 환급계좌 (본인 명의)</h2>
+      <p class="hint">계약 종료 시 이용보증금을 돌려받을 계좌입니다. 일반적인 보증금처럼, 특별한 사유가 없으면 그대로 반환됩니다.</p>
+      <div class="row2">
+        <div><label>은행명</label><input type="text" id="refundBank"></div>
+        <div><label>계좌번호</label><input type="text" id="refundAccountNo"></div>
+      </div>
+      <label>예금주명</label><input type="text" id="depositorName">
+      <div class="hint" id="depositorWarn"></div>
+    </div>
+
+    <div class="card">
+      <h2>4. 휴대전화 본인확인</h2>
+      <label>휴대전화 번호</label>
+      <div class="row2">
+        <div><input type="tel" id="phone" placeholder="010-0000-0000"></div>
+        <div style="flex:0 0 auto;"><button class="btn-ghost" id="btnSendSms" type="button">인증번호 받기</button></div>
+      </div>
+      <div id="smsCodeArea" style="display:none;">
+        <label>인증번호</label>
+        <div class="row2">
+          <div><input type="text" id="smsCode" placeholder="6자리 숫자"></div>
+          <div style="flex:0 0 auto;"><button class="btn-ghost" id="btnVerifySms" type="button">확인</button></div>
+        </div>
+      </div>
+      <div class="hint" id="smsStatus">아직 인증되지 않았습니다.</div>
+    </div>
+
+    <div class="card">
+      <h2>5. 신분증 사본</h2>
+      <p class="hint">주민등록증·운전면허증 등 신분증 사진을 올려주세요. 주민등록번호 뒷자리는 가려서 촬영해 주세요.</p>
+      <input type="file" id="idPhoto" accept="image/*" capture="environment">
+      <img id="idPhotoPreview" style="max-width:100%;margin-top:8px;border-radius:8px;display:none;">
+    </div>
+
+    <div class="card">
+      <h2>6. 서명</h2>
+      <p class="hint">아래 칸에 손가락이나 마우스로 서명해주세요.</p>
+      <div class="sigbox"><canvas id="sigPad"></canvas></div>
+      <button class="btn-ghost" type="button" id="btnClearSig" style="margin-top:6px;">지우기</button>
+    </div>
+
+    <div class="card">
+      <h2>7. 약관 동의</h2>
+      <div class="consent">
+        <input type="checkbox" id="agreePrivacy">
+        <span>(필수) 계약체결·사업자등록 지원·우편물 관리를 위해 성명·생년월일·연락처·주소 등 개인정보를 수집·이용하는 것에 동의합니다. 주민등록번호 전체는 수집하지 않습니다.</span>
+      </div>
+      <div class="consent">
+        <input type="checkbox" id="agreeDeposit">
+        <span>(필수) 이용보증금은 계약 종료 후 미납 차임·손해가 없으면 등록한 환급계좌로 반환되며, 사업자등록 이전 의무(계약 종료 후 14일 이내)를 지키지 않을 경우 지연손해금 부과 및 보증금이 몰취될 수 있음을 확인합니다.</span>
+      </div>
+      <div class="consent">
+        <input type="checkbox" id="agreePledge">
+        <span>(필수) 계약이 재계약 없이 종료되는 경우 14일 이내 사업자등록 주소를 이전하고 증빙을 제출할 것을 서약하며, 본 계약서는 환불·해지 시 즉시 무효로 처리되어 재사용할 수 없음을 확인합니다.</span>
+      </div>
+    </div>
+
+    <div class="submit-bar">
+      <button class="btn-primary" id="btnSubmit" type="button" style="width:100%;padding:14px;">신청서 제출</button>
+      <div class="warn" id="submitError" style="display:none;"></div>
+    </div>
+  </div>
+
+  <div id="result">
+    <h2 style="color:#5D4E37;">신청이 접수되었습니다</h2>
+    <p>접수번호 <b id="resultNo"></b></p>
+    <p class="hint">담당자가 확인 후 카카오톡 또는 전화로 연락드립니다.</p>
+  </div>
+</div>
+
+<script>
+let smsToken = null;
+let verifiedToken = null;
+let verifiedPhone = null;
+
+function $(id){ return document.getElementById(id); }
+
+$('tenantName').addEventListener('input', syncDepositorWarn);
+$('depositorName').addEventListener('input', syncDepositorWarn);
+function syncDepositorWarn(){
+  const a = $('tenantName').value.trim();
+  const b = $('depositorName').value.trim();
+  const el = $('depositorWarn');
+  if(!a || !b){ el.textContent=''; return; }
+  el.textContent = (a === b) ? '✅ 신청자 성명과 일치합니다.' : '⚠ 신청자 성명과 다릅니다. 본인 명의 계좌가 맞는지 확인해주세요.';
+}
+
+// 서명 패드
+const canvas = $('sigPad');
+const ctx = canvas.getContext('2d');
+function resizeCanvas(){
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * 2;
+  canvas.height = rect.height * 2;
+  ctx.scale(2,2);
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#1a1a1a';
+}
+resizeCanvas();
+let drawing = false;
+function pos(e){
+  const rect = canvas.getBoundingClientRect();
+  const p = e.touches ? e.touches[0] : e;
+  return { x: p.clientX - rect.left, y: p.clientY - rect.top };
+}
+canvas.addEventListener('mousedown', e=>{ drawing=true; const p=pos(e); ctx.beginPath(); ctx.moveTo(p.x,p.y); e.preventDefault(); });
+canvas.addEventListener('mousemove', e=>{ if(!drawing) return; const p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); e.preventDefault(); });
+window.addEventListener('mouseup', ()=> drawing=false);
+canvas.addEventListener('touchstart', e=>{ drawing=true; const p=pos(e); ctx.beginPath(); ctx.moveTo(p.x,p.y); e.preventDefault(); }, {passive:false});
+canvas.addEventListener('touchmove', e=>{ if(!drawing) return; const p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); e.preventDefault(); }, {passive:false});
+canvas.addEventListener('touchend', ()=> drawing=false);
+$('btnClearSig').addEventListener('click', ()=> ctx.clearRect(0,0,canvas.width,canvas.height));
+
+// 신분증 미리보기
+let idPhotoDataUrl = null;
+$('idPhoto').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    idPhotoDataUrl = reader.result;
+    $('idPhotoPreview').src = idPhotoDataUrl;
+    $('idPhotoPreview').style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+});
+
+// SMS 인증
+$('btnSendSms').addEventListener('click', async ()=>{
+  const phone = $('phone').value.trim();
+  if(!/^01[0-9]-?\d{3,4}-?\d{4}$/.test(phone)){ alert('휴대전화 번호를 확인해주세요.'); return; }
+  $('btnSendSms').disabled = true;
+  $('btnSendSms').textContent = '발송 중...';
+  try {
+    const res = await fetch('/api/apply/sms/send', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ phone }) });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error || '발송 실패');
+    smsToken = data.token;
+    $('smsCodeArea').style.display = 'block';
+    if (data.bypass && data.devCode) {
+      $('smsCode').value = data.devCode;
+      $('smsStatus').textContent = '⚠️ 테스트 모드: 실제 문자 발송 없이 인증번호가 자동 입력되었습니다 (' + data.devCode + ')';
+      $('smsStatus').className = 'warn';
+    } else {
+      $('smsStatus').textContent = '인증번호를 문자로 보냈습니다. 5분 이내에 입력해주세요.';
+      $('smsStatus').className = 'hint';
+    }
+  } catch(err) {
+    alert(err.message);
+  } finally {
+    $('btnSendSms').disabled = false;
+    $('btnSendSms').textContent = '인증번호 받기';
+  }
+});
+
+$('btnVerifySms').addEventListener('click', async ()=>{
+  const phone = $('phone').value.trim();
+  const code = $('smsCode').value.trim();
+  if(!smsToken){ alert('먼저 인증번호를 받아주세요.'); return; }
+  try {
+    const res = await fetch('/api/apply/sms/verify', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token: smsToken, phone, code }) });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error || '인증 실패');
+    verifiedToken = data.verifiedToken;
+    verifiedPhone = phone;
+    $('smsStatus').textContent = '✅ 본인확인이 완료되었습니다.';
+    $('smsStatus').className = 'ok';
+  } catch(err) {
+    alert(err.message);
+  }
+});
+
+$('btnSubmit').addEventListener('click', async ()=>{
+  const errEl = $('submitError');
+  errEl.style.display = 'none';
+
+  const phone = $('phone').value.trim();
+  if(!verifiedToken || verifiedPhone !== phone){
+    errEl.textContent = '휴대전화 본인확인을 먼저 완료해주세요.';
+    errEl.style.display = 'block';
+    return;
+  }
+  if(!$('tenantName').value || !$('tenantBirth').value){
+    errEl.textContent = '성명과 생년월일을 입력해주세요.';
+    errEl.style.display = 'block';
+    return;
+  }
+  if(!$('refundBank').value || !$('refundAccountNo').value || !$('depositorName').value){
+    errEl.textContent = '이용보증금 환급계좌 정보를 모두 입력해주세요.';
+    errEl.style.display = 'block';
+    return;
+  }
+  if(!idPhotoDataUrl){
+    errEl.textContent = '신분증 사본을 첨부해주세요.';
+    errEl.style.display = 'block';
+    return;
+  }
+  const blank = document.createElement('canvas');
+  blank.width = canvas.width; blank.height = canvas.height;
+  if(canvas.toDataURL() === blank.toDataURL()){
+    errEl.textContent = '서명을 입력해주세요.';
+    errEl.style.display = 'block';
+    return;
+  }
+  if(!$('agreePrivacy').checked || !$('agreeDeposit').checked || !$('agreePledge').checked){
+    errEl.textContent = '필수 동의 항목에 모두 체크해주세요.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  $('btnSubmit').disabled = true;
+  $('btnSubmit').textContent = '제출 중...';
+  try {
+    const payload = {
+      verifiedToken, phone,
+      tenantName: $('tenantName').value,
+      tenantBirth: $('tenantBirth').value,
+      tenantAddress: $('tenantAddress').value,
+      roomNo: $('roomNo').value,
+      startDate: $('startDate').value,
+      endDate: $('endDate').value,
+      monthlyRent: $('monthlyRent').value,
+      refundBank: $('refundBank').value,
+      refundAccountNo: $('refundAccountNo').value,
+      depositorName: $('depositorName').value,
+      idPhotoDataUrl,
+      signatureDataUrl: canvas.toDataURL('image/png'),
+      agreePrivacy: $('agreePrivacy').checked,
+      agreeDeposit: $('agreeDeposit').checked,
+      agreePledge: $('agreePledge').checked,
+    };
+    const res = await fetch('/api/apply/submit', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error || '제출 실패');
+
+    $('formArea').classList.add('hide');
+    $('result').classList.add('show');
+    $('resultNo').textContent = data.contractNo;
+  } catch(err) {
+    errEl.textContent = err.message;
+    errEl.style.display = 'block';
+  } finally {
+    $('btnSubmit').disabled = false;
+    $('btnSubmit').textContent = '신청서 제출';
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OASIS 비상주오피스 전자계약 생성기</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    background: #eef0f2;
+    margin: 0;
+    padding: 20px;
+    color: #222;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #666; font-size: 13px; margin-bottom: 20px; }
+  .layout { display: flex; gap: 20px; align-items: flex-start; }
+  .panel {
+    background: #fff;
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.08);
+  }
+  .form-panel { flex: 0 0 380px; }
+  .preview-panel { flex: 1; min-width: 0; }
+  fieldset { border: 1px solid #ddd; border-radius: 8px; margin-bottom: 14px; padding: 12px; }
+  legend { font-weight: 700; padding: 0 6px; font-size: 13px; color: #5D4E37; }
+  label { display: block; font-size: 12px; color: #555; margin-top: 8px; margin-bottom: 2px; }
+  input[type=text], input[type=date], input[type=number], input[type=tel], textarea {
+    width: 100%; padding: 7px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px;
+    font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 50px; }
+  .row2 { display: flex; gap: 8px; }
+  .row2 > div { flex: 1; }
+  .hint { font-size: 11px; color: #999; margin-top: 2px; }
+  .warn { font-size: 11px; color: #b8420a; margin-top: 2px; }
+  button {
+    cursor: pointer; border: none; border-radius: 8px; padding: 10px 14px;
+    font-size: 13px; font-weight: 700;
+  }
+  .btn-main { background: #5D4E37; color: #fff; width: 100%; margin-top: 6px; }
+  .btn-sub { background: #eee; color: #333; }
+  .btn-small { background: #f0ece3; color: #5D4E37; font-size: 11px; padding: 4px 8px; font-weight: 500; }
+  .checklist { list-style: none; padding: 0; margin: 0; }
+  .checklist li { padding: 4px 0; font-size: 12px; }
+  .checklist input { width: auto; margin-right: 6px; }
+  .sigbox { border: 1px dashed #bbb; border-radius: 6px; background: #fafafa; margin-top: 4px; }
+  canvas.pad { width: 100%; height: 90px; touch-action: none; display: block; }
+  .sig-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+  .sig-time { font-size: 11px; color: #888; }
+
+  /* ---- printable document styling ---- */
+  #docArea { background: #ddd; padding: 16px; border-radius: 10px; max-height: 85vh; overflow-y: auto; }
+  .page {
+    background: #fff; width: 210mm; min-height: 297mm; margin: 0 auto 16px; padding: 18mm 16mm;
+    box-shadow: 0 2px 10px rgba(0,0,0,.2); font-size: 12.5px; line-height: 1.65;
+  }
+  .doc-title { text-align: center; font-size: 22px; font-weight: 800; margin-bottom: 18px; letter-spacing: 2px; }
+  .doc-title.small { font-size: 18px; }
+  table.info { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+  table.info th, table.info td { border: 1px solid #999; padding: 6px 8px; font-size: 12px; }
+  table.info th { background: #f3efe6; font-weight: 700; width: 110px; white-space: nowrap; }
+  .intro { margin-bottom: 14px; }
+  .article { margin-bottom: 9px; }
+  .article b { display: inline; }
+  .sign-table { width: 100%; border-collapse: collapse; margin-top: 22px; }
+  .sign-table th, .sign-table td { border: 1px solid #999; padding: 6px 8px; font-size: 12px; }
+  .sign-table th { background: #f3efe6; width: 90px; }
+  .sigimg { height: 50px; max-width: 160px; }
+  .fill { font-weight: 700; border-bottom: 1px solid #333; padding: 0 2px; }
+  .center { text-align: center; }
+  .small-note { font-size: 10.5px; color: #555; }
+  .page-foot { text-align: right; font-size: 11px; color: #888; margin-top: 10px; }
+
+  @media print {
+    body { background: #fff; padding: 0; }
+    .no-print { display: none !important; }
+    #docArea { background: #fff; padding: 0; max-height: none; overflow: visible; }
+    .page { box-shadow: none; margin: 0; page-break-after: always; width: auto; min-height: 0; padding: 14mm; }
+    .page:last-child { page-break-after: auto; }
+  }
+</style>
+</head>
+<body>
+
+<h1 class="no-print">OASIS 비상주오피스 전자계약 생성기</h1>
+<div class="sub no-print">정보 입력 → 서명 → <b>생성</b> → <b>인쇄(PDF로 저장)</b>. 내부용 도구이며 작성된 내용은 서버에 저장되지 않고 이 브라우저 화면에서만 처리됩니다.</div>
+
+<div class="layout">
+  <div class="panel form-panel no-print">
+
+    <fieldset>
+      <legend>계약 체결 시 수령 서류 체크</legend>
+      <ul class="checklist" id="docChecklist">
+        <li><label><input type="checkbox">신분증 사본</label></li>
+        <li><label><input type="checkbox">전대동의서 서명(본 도구에서 생성)</label></li>
+        <li><label><input type="checkbox">기존 사업자인 경우 사업자등록증 사본</label></li>
+        <li><label><input type="checkbox">예비창업자인 경우 예정 업종 확인(금지업종 아님)</label></li>
+        <li><label><input type="checkbox">개인정보 수집·이용 동의 서명(본 도구에서 생성)</label></li>
+        <li><label><input type="checkbox">사업자등록 이전 서약 서명(본 도구에서 생성)</label></li>
+        <li><label><input type="checkbox">이용보증금/임차료 입금 확인, 환급계좌 등록</label></li>
+        <li><label><input type="checkbox">(비대면) 본인확인 확인서 작성</label></li>
+      </ul>
+      <div class="warn" style="margin-top:8px;">※ 계약번호는 별도 대장(엑셀/구글시트)에 발급일·환불여부와 함께 기록하세요. 환불 시 "무효" 표시 — 세무서에서 사업장 확인 전화가 오면 이 대장으로 먼저 유효 여부를 확인한 뒤 응대하세요. 반려 사유 환불은 반려 통지서를 받은 뒤에만 처리하세요.</div>
+    </fieldset>
+
+    <fieldset>
+      <legend>임차인 정보</legend>
+      <label>성명</label><input type="text" id="tenantName" value="">
+      <div class="row2">
+        <div><label>생년월일</label><input type="date" id="tenantBirth"></div>
+        <div><label>연락처</label><input type="tel" id="tenantPhone" placeholder="010-0000-0000"></div>
+      </div>
+      <div class="warn">※ 주민등록번호 전체는 수집하지 않습니다(개인정보보호법상 법령 근거 없이 수집 금지). 생년월일 + 신분증 확인으로 대체하세요.</div>
+      <label>주소</label><input type="text" id="tenantAddress">
+      <label>이메일(통지용, 선택)</label><input type="text" id="tenantEmail">
+    </fieldset>
+
+    <fieldset>
+      <legend>임차 조건</legend>
+      <label>계약번호 (환불·해지 시 이 번호로 무효 처리 — 재사용 추적용)</label>
+      <div class="row2">
+        <div><input type="text" id="contractSeq" value="001" placeholder="순번(3자리)"></div>
+        <div style="flex:2"><input type="text" id="contractNoPreview" readonly></div>
+      </div>
+      <div class="row2">
+        <div><label>호실 번호</label><input type="text" id="roomNo" value="94"></div>
+        <div><label>면적(㎡)</label><input type="text" id="areaSqm" value="0.95"></div>
+      </div>
+      <div class="row2">
+        <div><label>시작일</label><input type="date" id="startDate"></div>
+        <div><label>종료일</label><input type="date" id="endDate"></div>
+      </div>
+      <div class="hint" id="monthsHint">계약기간: -</div>
+      <div class="row2">
+        <div><label>월 임대료(원, VAT별도)</label><input type="number" id="monthlyRent" value="25000"></div>
+        <div><label>이용보증금(원)</label><input type="number" id="deposit" value="50000"></div>
+      </div>
+      <div class="hint" id="lumpHint">일시불 임차료(총액): -</div>
+      <label>특약사항</label>
+      <textarea id="specialTerms">임차인은 비상주로 임차구역을 목적에 맞게 사용할 수 있으며, 필요 시 매월 2회 한도 내에서 오아시스 오피스 내 회의실을 무상 이용할 수 있다. 상기 외 추가 서비스(우편 재발송, 전화응대 등)는 제공하지 않으며 별도 요금이 발생하지 않는다.</textarea>
+    </fieldset>
+
+    <fieldset>
+      <legend>건물/소유자(전대) 정보</legend>
+      <label>건물 소재지</label><input type="text" id="buildingAddress" value="경기도 파주시 미래로 369-27, 201호">
+      <label>토지 면적(㎡)</label><input type="text" id="landArea" value="58.36">
+      <div class="row2">
+        <div><label>소유자(원 임대인) 성명</label><input type="text" id="ownerName" value="백상윤"></div>
+        <div><label>소유자 연락처</label><input type="tel" id="ownerPhone"></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>임대인(오아시스) 정보</legend>
+      <label>상호</label><input type="text" id="landlordName" value="주식회사 사하라">
+      <div class="row2">
+        <div><label>대표자 성명</label><input type="text" id="landlordRep" value=""></div>
+        <div><label>사업자등록번호</label><input type="text" id="landlordBizNo" value=""></div>
+      </div>
+      <label>법인등록번호</label><input type="text" id="landlordCorpNo" value="284911-0231173">
+      <label>임대인 연락처</label><input type="tel" id="landlordPhone" value="010-2356-8836">
+    </fieldset>
+
+    <fieldset>
+      <legend>비대면 본인확인 절차</legend>
+      <label>계약 방식</label>
+      <select id="contractMode" onchange="renderAll()">
+        <option value="대면">대면</option>
+        <option value="비대면">비대면</option>
+      </select>
+      <label>처리 직원 성명</label><input type="text" id="staffName">
+
+      <label>① 이용보증금 환급계좌 (계약종료 시 반환받을 본인 명의 계좌)</label>
+      <div class="row2">
+        <div><input type="text" id="refundBank" placeholder="은행명"></div>
+        <div><input type="text" id="refundAccountNo" placeholder="계좌번호"></div>
+      </div>
+      <input type="text" id="depositorName" placeholder="예금주명" style="margin-top:6px;">
+      <div class="hint" id="depositorWarn">예금주명을 계약자 성명과 비교해 자동으로 일치 여부를 표시합니다. (환급계좌 등록 목적 — 등록 과정에서 자연스럽게 본인 확인도 됩니다)</div>
+
+      <label style="margin-top:10px;">② 신분증 사본 대조</label>
+      <label><input type="checkbox" id="idPhotoChecked" style="width:auto;display:inline;margin-right:6px;"> 신분증 사본과 계약서 성명 일치 확인함</label>
+
+      <label style="margin-top:10px;">③ 전화/문자 응답 확인</label>
+      <div class="row2">
+        <div><input type="text" id="smsCode" readonly placeholder="인증번호"></div>
+        <div><button class="btn-small" type="button" onclick="genSmsCode()">인증번호 생성</button></div>
+      </div>
+      <div class="hint" id="smsGenTime"></div>
+      <div class="hint">생성된 번호를 계약서 기재 연락처로 직접 전화·문자해 본인이 맞게 불러주는지(또는 그 번호로 문자가 갔는지) 확인한 뒤 아래 버튼을 누르세요.</div>
+      <button class="btn-small" type="button" onclick="markSmsVerified()">본인 응답 확인 완료</button>
+      <div class="hint" id="smsVerifyTime"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>전자서명</legend>
+      <label>임차인 서명</label>
+      <div class="sigbox"><canvas class="pad" id="sigTenant"></canvas></div>
+      <div class="sig-controls"><span class="sig-time" id="sigTenantTime"></span><button class="btn-small" onclick="clearSig('sigTenant')">지우기</button></div>
+
+      <label>임대인 서명</label>
+      <div class="sigbox"><canvas class="pad" id="sigLandlord"></canvas></div>
+      <div class="sig-controls"><span class="sig-time" id="sigLandlordTime"></span><button class="btn-small" onclick="clearSig('sigLandlord')">지우기</button></div>
+
+      <label>소유자(전대동의인) 서명</label>
+      <div class="sigbox"><canvas class="pad" id="sigOwner"></canvas></div>
+      <div class="sig-controls"><span class="sig-time" id="sigOwnerTime"></span><button class="btn-small" onclick="clearSig('sigOwner')">지우기</button></div>
+    </fieldset>
+
+    <button class="btn-main" onclick="renderAll()">문서 생성 / 새로고침</button>
+    <button class="btn-main btn-sub" id="printBtn" onclick="exportAndPrint()">인쇄 (PDF로 저장, 이미지 변환)</button>
+    <div class="hint" style="margin-top:6px;">문서를 이미지로 변환한 뒤 인쇄합니다(몇 초 소요) — 날짜·서명 등이 텍스트가 아닌 그림으로 고정되어 PDF 편집 프로그램으로 내용을 바꿔치기하기 어렵습니다. 인쇄 대화상자에서 "대상: PDF로 저장"을 선택하면 계약서·전대동의서·서약서·확인서 4장이 PDF로 저장됩니다.</div>
+  </div>
+
+  <div class="panel preview-panel">
+    <div id="docArea">
+
+      <!-- 1. 임대차(이용) 계약서 -->
+      <div class="page" id="pageContract">
+        <div class="doc-title">비상주오피스 이용계약서</div>
+        <div class="center small-note" style="margin-bottom:10px;">계약번호 <span class="fill" data-f="contractNo"></span></div>
+        <div class="intro">
+          임대인 <span class="fill" data-f="landlordName"></span> (이하 "임대인")와 임차인 <span class="fill" data-f="tenantName"></span> (이하 "임차인")은 아래와 같이 비상주오피스 이용(임대차) 계약을 체결한다.
+        </div>
+
+        <table class="info">
+          <tr><th>소재지</th><td colspan="3"><span class="fill" data-f="buildingAddress"></span></td></tr>
+          <tr><th>토지(지목 대)</th><td><span class="fill" data-f="landArea"></span>㎡</td><th>임차 호실</th><td><span class="fill" data-f="roomNo"></span>호실 (면적 <span class="fill" data-f="areaSqm"></span>㎡)</td></tr>
+          <tr><th>건물 소유자</th><td colspan="3"><span class="fill" data-f="ownerName"></span> — 본 임차구역은 임대인이 소유자로부터 사용승낙을 받아 임차인에게 재임대(전대)하는 것이며, 소유자의 전대동의서(별첨)가 본 계약과 일체를 이룬다.</td></tr>
+        </table>
+
+        <div class="article"><b>제1조(목적)</b> 본 계약은 임대인이 임차인에게 임차구역을 비상주 용도(사업자등록 주소지 사용 및 우편물 수령 등)로 사용하도록 제공하고, 임차인이 그 대가를 지급함을 목적으로 한다.</div>
+        <div class="article"><b>제2조(이용보증금과 차임)</b> ① 이용보증금은 금 <span class="fill" data-f="depositWon"></span>원으로 하며, 임차인은 계약 체결 시 본 보증금을 반환받을 본인 명의 환급계좌(은행명·계좌번호·예금주)를 임대인에게 등록한다. ② 월 차임은 금 <span class="fill" data-f="monthlyWon"></span>원(부가가치세 별도)으로 하며, 임차인은 계약 체결 시 계약기간 전체의 차임 합계 금 <span class="fill" data-f="lumpWon"></span>원(부가가치세 별도)을 일시불로 지급한다.</div>
+        <div class="article"><b>제3조(임대차기간 및 갱신)</b> ① 임대차기간은 <span class="fill" data-f="startDateK"></span>부터 <span class="fill" data-f="endDateK"></span>까지(<span class="fill" data-f="monthsText"></span>)로 한다. ② 임대인 또는 임차인이 기간만료 30일 전까지 상대방에게 서면·문자·이메일로 갱신 거절의 의사를 통지하지 않는 경우에도 본 계약은 자동으로 갱신되지 않으며, 재계약을 원하는 경우 양 당사자는 기간만료 전 별도의 재계약을 체결하여야 한다. 재계약하지 않는 경우 계약은 기간만료일에 당연히 종료된다.</div>
+        <div class="article"><b>제4조(사업자등록 주소 사용 동의)</b> ① 임대인은 임차인이 본 임차구역 주소를 사업자등록증상 사업장 소재지로 사용하는 것에 동의한다. ② 임차인이 영위하고자 하는 사업의 업종·업태가 제조업, 건설업, 숙박업, 의료기관, 통신판매업 중 물류·보관시설이 필요한 업종 등 관계법령상 현장 실사 또는 고정 시설이 요구되어 비상주사무실 주소로 사업자등록이 제한될 수 있는 업종인 경우, 임대인은 계약체결을 거절하거나 체결된 계약을 해지할 수 있다. ③ 본 항의 동의는 제10조에 따라 계약종료와 동시에 자동으로 효력을 상실한다.</div>
+        <div class="article"><b>제5조(용도 및 금지행위)</b> ① 임차인은 임차구역을 사업자등록 주소지 및 사무용도로만 사용하여야 하며, 상주 근무·숙박·물품 적재 및 도박·음란물·불법 유통·대부업 등 공서양속에 반하거나 위법한 업종의 영업장소로 사용할 수 없다. ② 임차인은 임대인의 서면 동의 없이 임차권을 양도하거나 임차구역을 제3자에게 전대할 수 없다. ③ 임차인은 임대인 및 건물 소유자의 명예·신용을 훼손하는 행위를 하여서는 아니 된다.</div>
+        <div class="article"><b>제6조(전대차 관계)</b> 소유자와 임대인 간의 계약이 종료되거나 소유자가 전대동의를 철회하는 경우 본 계약도 함께 종료된다. 이 경우 임대인은 지체없이 임차인에게 통지하고, 임차인에게 책임 없는 사유로 종료되는 때에는 잔여기간에 해당하는 차임을 일할 계산하여 환불한다.</div>
+        <div class="article"><b>제7조(우편물의 수령 및 관리)</b> ① 임대인은 임차인 앞으로 송달되는 일반우편물을 수령하여 보관한다. ② 등기·내용증명·소송서류·택배 등 수령인 서명이 필요한 우편물은 대리 수령하지 않으며 반송될 수 있다. ③ 임차인은 정기적으로 방문하여 우편물을 수취하여야 하며, 수취 지연·불이행으로 인한 반송·분실 등 불이익에 대하여 임대인은 책임지지 않는다. ④ 계약종료 후 3개월 내에 수취하지 않은 우편물은 폐기할 수 있다.</div>
+        <div class="article"><b>제8조(사용·관리·수선)</b> ① 임대인은 계약 존속 중 임차구역을 사용·수익에 필요한 상태로 유지하여야 한다. ② 임차인이 임대인의 부담에 속하는 수선비용을 지출한 때에는 그 상환을 청구할 수 있다.</div>
+        <div class="article"><b>제9조(계약의 해지)</b> ① 임차인은 본인의 귀책 없이 임차구역의 멸실 등으로 목적대로 사용할 수 없는 경우 계약을 해지할 수 있다. ② 임대인은 임차인이 제5조를 위반하거나, 차임을 2회 이상 연체하거나, 임차인의 사업자등록 신청이 본 부동산 사유로 반려되거나, 소유자의 전대동의가 철회되거나, 임차인이 임대인·소유자의 명예를 훼손한 경우 계약을 해지할 수 있다. ③ 임차인의 귀책사유로 중도 해지되는 경우 이미 납부한 차임은 환불하지 않는다.</div>
+        <div class="article"><b>제10조(계약종료 시 사업자등록 이전 의무)</b> ① 임차인은 계약이 기간만료·해지 등 사유로 종료되는 경우 종료일로부터 14일 이내에 사업자등록상 사업장 소재지를 본 임차구역 외의 장소로 변경하고, 그 증빙(사업자등록 정정신고서 또는 변경된 사업자등록증 사본)을 임대인에게 제출하여야 한다. ② 제4조의 사업자등록 주소 사용 동의는 계약종료와 동시에 자동으로 효력을 상실하며, 임차인이 제1항의 기한까지 이전을 완료하지 않는 경우 임대인은 관할 세무서 등 관계기관에 서면(내용증명 포함)으로 사업장 소재지 사용동의 철회 사실을 통지할 수 있다. 이로 인해 임차인에게 발생하는 불이익(직권 사업장 변경, 가산세, 사업자등록 말소 등)에 대하여 임대인은 책임을 지지 않는다. ③ 임차인이 제1항의 기한을 경과하여 계속 사용하는 경우, 경과일수 1일당 월차임의 10분의 1에 해당하는 금액을 지연손해금으로 지급하여야 하며, 이와 별도로 제13조에 따라 이용보증금을 위약벌로 몰취할 수 있다.</div>
+        <div class="article"><b>제11조(원상회복)</b> 계약 종료 시 임차인은 임차구역을 원래 상태로 복구하여 반환한다. 다만 시설물의 노후화나 통상 생길 수 있는 파손은 원상복구의무에 포함되지 않는다.</div>
+        <div class="article"><b>제12조(손해배상)</b> 임차인이 고의 또는 과실로 임차구역·공용시설을 훼손한 경우 즉시 통지하고 손해를 배상하여야 한다.</div>
+        <div class="article"><b>제13조(이용보증금의 반환)</b> 임대인은 계약종료일로부터 14일 이내에 이용보증금에서 미납 차임, 손해배상액, 제10조의 지연손해금 등을 공제한 나머지 금액을 제2조의 환급계좌로 반환한다. 임차인이 제10조 제1항의 기한 내 사업자등록 이전을 완료하지 못한 경우 임대인은 이용보증금 전액을 위약벌로 몰취할 수 있다.</div>
+        <div class="article"><b>제14조(개인정보의 수집·이용)</b> 임대인은 계약체결·사업자등록 지원·우편물 관리 목적으로 임차인의 성명, 생년월일, 연락처, 주소 등을 수집·이용하며, 주민등록번호 전체는 수집하지 않는다. 수집된 정보는 계약종료 후 관계법령이 정하는 기간 보관 후 파기한다. (별지 동의서 참조)</div>
+        <div class="article"><b>제15조(전자문서 및 전자서명의 효력)</b> 당사자는 본 계약을 전자문서로 작성하고 전자서명으로 체결할 수 있으며, 이 경우 전자문서 및 전자서명은 서면 계약서 및 자필서명·날인과 동일한 효력을 가짐을 상호 확인한다.</div>
+        <div class="article"><b>제16조(통지)</b> 당사자는 주소·연락처 변경 시 지체없이 상대방에게 통지하여야 하며, 통지는 계약서에 기재된 연락처(전화, 문자, 이메일 포함)로 발송함으로써 효력이 발생한다.</div>
+        <div class="article"><b>제17조(분쟁해결)</b> 본 계약에 관한 분쟁은 상호 협의하여 해결하며, 협의되지 않는 경우 임차구역 소재지를 관할하는 법원을 관할로 한다.</div>
+        <div class="article"><b>제18조(비대면 본인확인 절차)</b> 본 계약을 비대면으로 체결하는 경우 임대인은 다음 각 호의 방법으로 임차인의 신원을 확인하며, 임차인은 이에 협조한다. 1. 신분증 사본을 제출받아 계약서상 성명과의 일치 여부 확인 2. 제2조에 따라 등록하는 이용보증금 환급계좌의 예금주명과 본 계약서상 성명의 일치 여부 확인 3. 계약서에 기재된 연락처로 인증번호를 발송하여 본인의 실시간 응답을 확인. 확인 결과는 별지 "비대면 본인확인 확인서"에 기록하여 보관하며, 이는 본 계약의 일부를 구성한다.</div>
+        <div class="article"><b>제19조(계약의 무효 및 재사용 금지)</b> ① 본 계약이 해지, 환불(사업자등록 반려로 인한 환불 포함), 기간만료 등 어떠한 사유로든 종료되는 경우, 본 계약서(계약번호 <span class="fill" data-f="contractNo"></span>) 원본 및 사본은 그 즉시 효력을 상실하며 임차인은 이를 사업자등록, 사업자등록 정정, 기타 어떠한 용도로도 재사용할 수 없다. ② 사업자등록 반려를 사유로 환불받는 경우 임차인은 관할 세무서 등이 발급한 반려 통지(반려 사유가 적힌 문서 또는 홈택스 처리내역)를 임대인에게 제시하여야 하며, 임대인은 이를 확인한 후 환불한다. ③ 임대인은 계약 종료·환불 사실을 관할 세무서 등 관계기관의 사업장 확인 요청이 있을 때 고지할 수 있다. ④ 임차인이 무효화된 계약서를 재사용하여 사업자등록 등을 시도하는 경우 이는 사문서의 부정사용에 해당할 수 있으며, 이로 인하여 임대인에게 발생하는 손해에 대하여 임차인이 민형사상 책임을 진다.</div>
+        <div class="article"><b>제20조(특약사항)</b> <span class="fill" data-f="specialTermsHtml"></span></div>
+
+        <table class="sign-table">
+          <tr><th>임대인</th><td>상호: <span class="fill" data-f="landlordName"></span> / 대표자: <span class="fill" data-f="landlordRep"></span><br>사업자등록번호: <span class="fill" data-f="landlordBizNo"></span> / 법인등록번호: <span class="fill" data-f="landlordCorpNo"></span><br>연락처: <span class="fill" data-f="landlordPhone"></span></td><td class="center"><img class="sigimg" id="imgLandlord1"><br><span class="small-note" id="imgLandlord1Time"></span></td></tr>
+          <tr><th>임차인</th><td>성명: <span class="fill" data-f="tenantName"></span> / 생년월일: <span class="fill" data-f="tenantBirthK"></span><br>연락처: <span class="fill" data-f="tenantPhone"></span><br>주소: <span class="fill" data-f="tenantAddress"></span></td><td class="center"><img class="sigimg" id="imgTenant1"><br><span class="small-note" id="imgTenant1Time"></span></td></tr>
+        </table>
+        <div class="page-foot">계약체결일: <span class="fill" data-f="todayK"></span></div>
+      </div>
+
+      <!-- 2. 전대동의서 -->
+      <div class="page" id="pageConsent">
+        <div class="doc-title">전대동의서</div>
+        <div class="center small-note" style="margin-bottom:10px;">관련 계약번호 <span class="fill" data-f="contractNo"></span></div>
+        <table class="info">
+          <tr><th>부동산 소재지</th><td colspan="3"><span class="fill" data-f="buildingAddress"></span></td></tr>
+          <tr><th>해당 호실</th><td><span class="fill" data-f="roomNo"></span>호실</td><th>전대차 기간</th><td><span class="fill" data-f="startDateK"></span> ~ <span class="fill" data-f="endDateK"></span></td></tr>
+          <tr><th>소유자(동의인)</th><td><span class="fill" data-f="ownerName"></span></td><th>연락처</th><td><span class="fill" data-f="ownerPhone"></span></td></tr>
+          <tr><th>전차인(실사용자)</th><td colspan="3"><span class="fill" data-f="tenantName"></span> (생년월일 <span class="fill" data-f="tenantBirthK"></span>)</td></tr>
+        </table>
+        <div class="intro">
+          본인(소유자)은 위 부동산 중 해당 호실에 대하여 임대인 <span class="fill" data-f="landlordName"></span>이 위 전차인에게 위 기간 동안 비상주 사업자등록 및 사무용 목적으로 전대(재임대)하는 것에 동의합니다.
+        </div>
+        <div class="article">1. 본 동의는 위 전대차 기간에 한하여 유효하며, 기간 종료 또는 원 임대차계약 종료 시 자동으로 효력을 상실한다.</div>
+        <div class="article">2. 본 동의서는 전차인의 사업자등록 신청 시 사업장 소재지 확인 및 임대차 증빙자료로 사용됨을 확인한다.</div>
+        <div class="article">3. 본인은 위 기간 종료 후 전차인이 본 호실 주소로 사업자등록을 계속 유지하는 것에 동의하지 아니하며, 임대인이 이를 사유로 사업장 사용동의 철회를 관계기관에 통지하는 것에 이의를 제기하지 않는다.</div>
+
+        <table class="sign-table">
+          <tr><th>소유자</th><td>성명: <span class="fill" data-f="ownerName"></span> / 연락처: <span class="fill" data-f="ownerPhone"></span></td><td class="center"><img class="sigimg" id="imgOwner1"><br><span class="small-note" id="imgOwner1Time"></span></td></tr>
+        </table>
+        <div class="page-foot">작성일: <span class="fill" data-f="todayK"></span></div>
+      </div>
+
+      <!-- 3. 사업자등록 이전 서약 + 개인정보 동의 (별지) -->
+      <div class="page" id="pagePledge">
+        <div class="doc-title small">별지 — 사업자등록 이전 서약 및 개인정보 수집·이용 동의서</div>
+        <div class="center small-note" style="margin-bottom:10px;">관련 계약번호 <span class="fill" data-f="contractNo"></span></div>
+
+        <div class="article"><b>1. 사업자등록 이전 서약</b></div>
+        <div class="article">본인(임차인 <span class="fill" data-f="tenantName"></span>)은 본 임대차계약(기간: <span class="fill" data-f="startDateK"></span> ~ <span class="fill" data-f="endDateK"></span>, 호실: <span class="fill" data-f="roomNo"></span>)이 재계약 없이 기간만료 또는 해지로 종료되는 경우, 종료일로부터 <b>14일 이내</b>에 사업자등록상 사업장 소재지를 본 임차구역 외의 장소로 변경하고 그 증빙을 임대인에게 제출할 것을 서약합니다. 이를 이행하지 못하는 경우 계약서 제10조·제13조에 따라 지연손해금 및 이용보증금 몰취 등 불이익이 발생할 수 있음을 충분히 설명받고 이해하였습니다.</div>
+
+        <table class="info" style="margin-top:14px;">
+          <tr><th>수집 목적</th><td>비상주오피스 이용계약 체결·이행, 사업자등록 지원, 우편물 관리</td></tr>
+          <tr><th>수집 항목</th><td>성명, 생년월일, 연락처, 주소, (법인인 경우) 사업자등록번호 — 주민등록번호 전체는 수집하지 않음</td></tr>
+          <tr><th>보유 기간</th><td>계약종료 후 관계법령이 정하는 기간(통상 5년) 보관 후 파기</td></tr>
+        </table>
+        <div class="article" style="margin-top:10px;"><b>2. 개인정보 수집·이용 동의</b><br>본인은 위 개인정보 수집·이용 내용에 동의합니다. (동의를 거부할 권리가 있으며, 거부 시 계약 체결이 제한될 수 있습니다.)</div>
+
+        <table class="sign-table">
+          <tr><th>임차인</th><td>성명: <span class="fill" data-f="tenantName"></span></td><td class="center"><img class="sigimg" id="imgTenant2"><br><span class="small-note" id="imgTenant2Time"></span></td></tr>
+        </table>
+        <div class="page-foot">작성일: <span class="fill" data-f="todayK"></span></div>
+      </div>
+
+      <!-- 4. 비대면 본인확인 확인서 -->
+      <div class="page" id="pageIdCheck">
+        <div class="doc-title small">별지 — 비대면 본인확인 확인서</div>
+        <div class="center small-note" style="margin-bottom:10px;">관련 계약번호 <span class="fill" data-f="contractNo"></span></div>
+        <table class="info">
+          <tr><th>계약 방식</th><td><span class="fill" data-f="contractMode"></span></td><th>처리 직원</th><td><span class="fill" data-f="staffName"></span></td></tr>
+          <tr><th>계약자 성명</th><td><span class="fill" data-f="tenantName"></span></td><th>환급계좌 예금주</th><td><span class="fill" data-f="depositorName"></span> (<span class="fill" data-f="depositorMatch"></span>)</td></tr>
+          <tr><th>환급계좌</th><td colspan="3"><span class="fill" data-f="refundBank"></span> <span class="fill" data-f="refundAccountNo"></span></td></tr>
+          <tr><th>① 신분증 사본</th><td><span class="fill" data-f="idPhotoChecked"></span></td><th>② 인증번호</th><td><span class="fill" data-f="smsCode"></span></td></tr>
+          <tr><th>생성 시각</th><td colspan="3"><span class="fill" data-f="smsGenTime"></span></td></tr>
+          <tr><th>본인 응답 확인</th><td colspan="3"><span class="fill" data-f="smsVerifyTime"></span></td></tr>
+        </table>
+        <div class="article small-note">본 확인서는 계약서 제18조(비대면 본인확인 절차)에 따라 작성되며, 분쟁 발생 시 본인확인 증빙자료로 사용된다.</div>
+        <div class="page-foot">작성일: <span class="fill" data-f="todayK"></span></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+const F = {}; // field values cache
+function val(id){ return document.getElementById(id).value || ''; }
+function numWon(n){ n = Number(n||0); return n.toLocaleString('ko-KR'); }
+function fmtDateK(d){
+  if(!d) return '(미지정)';
+  const [y,m,day] = d.split('-');
+  return `${y}년 ${Number(m)}월 ${Number(day)}일`;
+}
+function monthsBetween(s,e){
+  if(!s||!e) return 0;
+  const a = new Date(s), b = new Date(e);
+  let months = (b.getFullYear()-a.getFullYear())*12 + (b.getMonth()-a.getMonth());
+  if(b.getDate() < a.getDate()) months -= 1;
+  return Math.max(months, 0) + (b.getDate() >= a.getDate() ? 1 : 1); // 말일 포함 보정은 수동 확인 권장
+}
+
+function renderAll(){
+  const startDate = val('startDate'), endDate = val('endDate');
+  const monthly = Number(val('monthlyRent')||0);
+  let months = monthsBetween(startDate, endDate);
+  if(!startDate || !endDate) months = 0;
+  const lump = monthly * (months || 0);
+
+  document.getElementById('monthsHint').textContent = months ? `계약기간: 약 ${months}개월 (자동계산, 필요 시 수동 확인)` : '계약기간: 날짜를 입력하세요';
+  document.getElementById('lumpHint').textContent = `일시불 임차료(총액): ${numWon(lump)}원 (부가세 별도)`;
+
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+
+  F.tenantName = val('tenantName');
+  F.tenantBirthK = val('tenantBirth') ? fmtDateK(val('tenantBirth')) : '(미지정)';
+  F.tenantPhone = val('tenantPhone');
+  F.tenantAddress = val('tenantAddress');
+  F.roomNo = val('roomNo');
+  F.areaSqm = val('areaSqm');
+  F.startDateK = fmtDateK(startDate);
+  F.endDateK = fmtDateK(endDate);
+  F.monthsText = months ? `${months}개월` : '(미지정)';
+  F.monthlyWon = numWon(monthly);
+  F.depositWon = numWon(val('deposit'));
+  F.lumpWon = numWon(lump);
+  F.specialTermsHtml = val('specialTerms').replace(/\n/g,'<br>');
+  F.buildingAddress = val('buildingAddress');
+  F.landArea = val('landArea');
+  F.ownerName = val('ownerName');
+  F.ownerPhone = val('ownerPhone') || '-';
+  F.landlordName = val('landlordName');
+  F.landlordRep = val('landlordRep') || '(대표자 성명 입력)';
+  F.landlordBizNo = val('landlordBizNo') || '(사업자등록번호 입력)';
+  F.landlordCorpNo = val('landlordCorpNo');
+  F.landlordPhone = val('landlordPhone');
+  F.todayK = fmtDateK(todayStr);
+
+  const mmdd = `${String(today.getMonth()+1).padStart(2,'0')}${String(today.getDate()).padStart(2,'0')}`;
+  const seq = (val('contractSeq') || '001').padStart(3,'0');
+  F.contractNo = `OASIS-계약-${mmdd}-${seq}`;
+  document.getElementById('contractNoPreview').value = F.contractNo;
+
+  F.contractMode = val('contractMode');
+  F.depositorName = val('depositorName') || '(미입력)';
+  F.refundBank = val('refundBank') || '(미입력)';
+  F.refundAccountNo = val('refundAccountNo') || '';
+  const depositorTrim = val('depositorName').trim();
+  const tenantTrim = val('tenantName').trim();
+  F.depositorMatch = (depositorTrim && tenantTrim && depositorTrim === tenantTrim) ? '일치' : '불일치/미확인';
+  const depositorWarnEl = document.getElementById('depositorWarn');
+  if(depositorWarnEl){
+    depositorWarnEl.textContent = (depositorTrim && tenantTrim)
+      ? (depositorTrim === tenantTrim ? '✅ 계약자 성명과 일치합니다.' : '⚠ 계약자 성명과 다릅니다 — 본인 명의 계좌인지 다시 확인하세요.')
+      : '계약자 성명과 비교해 자동으로 일치 여부를 표시합니다.';
+  }
+  F.idPhotoChecked = document.getElementById('idPhotoChecked').checked ? '확인함' : '미확인';
+  F.staffName = val('staffName') || '(미입력)';
+  F.smsCode = val('smsCode') || '(미생성)';
+  F.smsGenTime = document.getElementById('smsGenTime').textContent || '-';
+  F.smsVerifyTime = document.getElementById('smsVerifyTime').textContent || '-';
+
+  document.querySelectorAll('[data-f]').forEach(el=>{
+    const key = el.getAttribute('data-f');
+    if(key in F) el.innerHTML = F[key];
+  });
+
+  // 서명 이미지 반영 (3개 패드를 각 문서의 서명란에 복제)
+  pushSig('sigTenant', ['imgTenant1','imgTenant2']);
+  pushSig('sigLandlord', ['imgLandlord1']);
+  pushSig('sigOwner', ['imgOwner1']);
+}
+
+function pushSig(canvasId, targetImgIds){
+  const canvas = document.getElementById(canvasId);
+  const dataUrl = canvas.toDataURL('image/png');
+  const timeEl = document.getElementById(canvasId+'Time');
+  targetImgIds.forEach(id=>{
+    document.getElementById(id).src = dataUrl;
+    const t = document.getElementById(id+'Time');
+    if(t) t.textContent = timeEl ? timeEl.textContent : '';
+  });
+}
+
+// ---- 서명 패드 ----
+function setupPad(id){
+  const canvas = document.getElementById(id);
+  const ctx = canvas.getContext('2d');
+  function resize(){
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * 2;
+    canvas.height = rect.height * 2;
+    ctx.scale(2,2);
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#1a1a1a';
+  }
+  resize();
+  let drawing = false;
+  function pos(e){
+    const rect = canvas.getBoundingClientRect();
+    const p = e.touches ? e.touches[0] : e;
+    return { x: p.clientX - rect.left, y: p.clientY - rect.top };
+  }
+  function start(e){
+    drawing = true;
+    const p = pos(e);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    e.preventDefault();
+  }
+  function move(e){
+    if(!drawing) return;
+    const p = pos(e);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    e.preventDefault();
+  }
+  function end(){
+    if(!drawing) return;
+    drawing = false;
+    const timeEl = document.getElementById(id+'Time');
+    if(timeEl){
+      const now = new Date();
+      timeEl.textContent = '서명시각 ' + now.toLocaleString('ko-KR');
+    }
+  }
+  canvas.addEventListener('mousedown', start);
+  canvas.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', end);
+  canvas.addEventListener('touchstart', start, {passive:false});
+  canvas.addEventListener('touchmove', move, {passive:false});
+  canvas.addEventListener('touchend', end);
+}
+function clearSig(id){
+  const canvas = document.getElementById(id);
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width, canvas.height);
+  const t = document.getElementById(id+'Time');
+  if(t) t.textContent = '';
+}
+
+function genSmsCode(){
+  const code = Math.floor(100000 + Math.random()*900000).toString();
+  document.getElementById('smsCode').value = code;
+  document.getElementById('smsGenTime').textContent = '생성 ' + new Date().toLocaleString('ko-KR');
+  document.getElementById('smsVerifyTime').textContent = '';
+  renderAll();
+}
+function markSmsVerified(){
+  if(!document.getElementById('smsCode').value){ alert('먼저 인증번호를 생성하세요.'); return; }
+  document.getElementById('smsVerifyTime').textContent = '확인완료 ' + new Date().toLocaleString('ko-KR');
+  renderAll();
+}
+
+// ---- 인쇄 전 문서 이미지화 (텍스트 편집 방지) ----
+let _savedPagesHTML = null;
+
+async function exportAndPrint(){
+  renderAll();
+  const btn = document.getElementById('printBtn');
+  const pages = Array.from(document.querySelectorAll('#docArea .page'));
+  if(typeof html2canvas === 'undefined'){
+    alert('이미지 변환 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하거나, 그냥 인쇄를 진행합니다.');
+    window.print();
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = '이미지로 변환 중...';
+  try {
+    _savedPagesHTML = pages.map(p => p.innerHTML);
+    for (const page of pages) {
+      const canvas = await html2canvas(page, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+      const dataUrl = canvas.toDataURL('image/png');
+      page.style.padding = '0';
+      page.innerHTML = `<img src="${dataUrl}" style="width:100%;display:block;">`;
+    }
+    window.addEventListener('afterprint', restorePagesAfterPrint, { once: true });
+    window.print();
+  } catch (err) {
+    alert('이미지 변환 중 오류가 발생했습니다. 그냥 인쇄를 진행합니다.');
+    restorePagesAfterPrint();
+    window.print();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '인쇄 (PDF로 저장, 이미지 변환)';
+  }
+}
+
+function restorePagesAfterPrint(){
+  if(!_savedPagesHTML) return;
+  const pages = Array.from(document.querySelectorAll('#docArea .page'));
+  pages.forEach((page, i) => {
+    page.style.padding = '';
+    page.innerHTML = _savedPagesHTML[i];
+  });
+  _savedPagesHTML = null;
+}
+
+['sigTenant','sigLandlord','sigOwner'].forEach(setupPad);
+
+// URL 파라미터로 사전 입력 가능: ?name=김하민&room=94&start=2026-12-03&end=2027-03-02&rent=25000
+(function prefillFromQuery(){
+  const p = new URLSearchParams(window.location.search);
+  const map = { name:'tenantName', phone:'tenantPhone', address:'tenantAddress', room:'roomNo',
+    start:'startDate', end:'endDate', rent:'monthlyRent', deposit:'deposit', owner:'ownerName' };
+  Object.keys(map).forEach(k=>{
+    if(p.has(k)) document.getElementById(map[k]).value = p.get(k);
+  });
+})();
+
+renderAll();
+</script>
+</body>
+</html>
