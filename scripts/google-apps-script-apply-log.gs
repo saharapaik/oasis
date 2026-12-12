@@ -123,3 +123,12 @@ function doPost(e) {
 function doGet() {
   return ContentService.createTextOutput("OASIS apply-log webhook is alive.");
 }
+
+/**
+ * 드라이브 권한을 승인받기 위한 1회용 함수.
+ * 편집기 상단 드롭다운에서 이 함수(_forceAuth)를 선택하고 ▶ 실행 → 권한 승인 창에서 허용.
+ * 승인 후에는 그대로 둬도 되고 지워도 상관없다(실제 동작에 영향 없음).
+ */
+function _forceAuth() {
+  getOrCreateFolder_(DRIVE_FOLDER_NAME);
+}

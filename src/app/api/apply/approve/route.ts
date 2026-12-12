@@ -102,11 +102,13 @@ export async function POST(req: Request) {
 
     const page1 = await browser.newPage();
     await page1.setContent(mainHtml, { waitUntil: "load" });
+    await page1.evaluateHandle("document.fonts.ready"); // data URL 폰트가 실제로 로드될 때까지 대기 — 안 하면 글자가 깨진다.
     const mainPdf = await page1.pdf({ format: "a4", printBackground: true });
     await page1.close();
 
     const page2 = await browser.newPage();
     await page2.setContent(subleaseHtml, { waitUntil: "load" });
+    await page2.evaluateHandle("document.fonts.ready");
     const subleasePdf = await page2.pdf({ format: "a4", printBackground: true });
     await page2.close();
 

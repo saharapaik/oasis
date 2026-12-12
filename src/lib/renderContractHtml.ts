@@ -10,12 +10,21 @@ import path from "path";
 function assetDataUrl(relPath: string): string {
   const buf = fs.readFileSync(path.join(process.cwd(), "assets", relPath));
   const ext = relPath.split(".").pop() || "png";
-  const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : "image/png";
+  const mimeMap: Record<string, string> = {
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    woff2: "font/woff2",
+  };
+  const mime = mimeMap[ext] || "application/octet-stream";
   return `data:${mime};base64,${buf.toString("base64")}`;
 }
 
 const LANDLORD_SIGNATURE = assetDataUrl("stamps/landlord-signature.png");
 const OWNER_STAMP = assetDataUrl("stamps/sublease-owner-stamp.png");
+// 서버리스 리눅스 환경엔 한글 폰트가 없어 아무것도 안 그려지고 깨진다 — 폰트를 직접 내장한다.
+const FONT_REGULAR = assetDataUrl("fonts/Pretendard-Regular.woff2");
+const FONT_BOLD = assetDataUrl("fonts/Pretendard-Bold.woff2");
 
 function fmtDateK(iso: string): string {
   if (!iso) return "(미지정)";
@@ -36,8 +45,10 @@ function won(n: number): string {
 }
 
 const PAGE_CSS = `
+@font-face { font-family: 'Pretendard'; src: url('${FONT_REGULAR}') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'Pretendard'; src: url('${FONT_BOLD}') format('woff2'); font-weight: 700; }
 * { box-sizing: border-box; }
-body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; margin: 0; }
+body { font-family: 'Pretendard', sans-serif; margin: 0; }
 .page { width: 210mm; min-height: 297mm; padding: 18mm 16mm; font-size: 12.5px; line-height: 1.65; page-break-after: always; }
 .page:last-child { page-break-after: auto; }
 .doc-title { text-align: center; font-size: 22px; font-weight: 800; margin-bottom: 6px; letter-spacing: 2px; }
