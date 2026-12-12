@@ -118,6 +118,11 @@ function ensureHeader_(sheet) {
 }
 
 function parseDate_(s) {
+  // 시트 셀 서식이 "자동"이면 "YYYY-MM-DD" 문자열을 써도 구글시트가 실제 Date 값으로
+  // 바꿔버린다. getValues() 로 다시 읽으면 문자열이 아니라 Date 객체가 온다 — 두 경우 다 처리.
+  if (s instanceof Date) {
+    return isNaN(s.getTime()) ? null : new Date(s.getFullYear(), s.getMonth(), s.getDate());
+  }
   const parts = String(s || "").split("-");
   if (parts.length !== 3) return null;
   const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
