@@ -8,9 +8,9 @@ import TrackedLink from "@/components/TrackedLink";
 import { OG_BASE, BIZ, PRINT_PRICES, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "파주 운정 프린트카페 | 흑백 70원·컬러 200원 출력·복사·팩스 OASIS",
+  title: "파주 운정 프린트카페 | 흑백 70원·컬러 200원, 편의점보다 저렴 OASIS",
   description:
-    "파주 운정신도시 프린트카페. 흑백 출력 70원, 컬러 200원, 스캔 100원, 팩스 500원, 코팅 1,000원. 24시간 이용 가능. 경기도 파주시 미래로 369-27 201호.",
+    "파주 운정신도시 24시간 프린트카페. 정부24·이택스 서류 출력 70원(편의점 300원), 컬러 200원, 스캔 100원, 팩스 500원, 코팅 1,000원. 경기도 파주시 미래로 369-27 201호.",
   alternates: { canonical: "/print-cafe" },
   openGraph: {
     ...OG_BASE,
