@@ -179,6 +179,16 @@
   </div>
 </div>
 
+<div id="contractModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;">
+  <div style="position:absolute;inset:16px;background:#fff;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid #eee;">
+      <span style="font-weight:700;color:#5D4E37;">계약서 전문</span>
+      <button type="button" id="btnCloseContract" style="background:#F5F1E8;border:none;border-radius:6px;padding:6px 12px;cursor:pointer;">닫기</button>
+    </div>
+    <iframe id="contractFrame" style="flex:1;border:none;width:100%;"></iframe>
+  </div>
+</div>
+
 <script>
 let smsToken = null;
 let verifiedToken = null;
@@ -312,27 +322,27 @@ canvas.addEventListener('touchend', ()=> drawing=false);
 $('btnClearSig').addEventListener('click', ()=> ctx.clearRect(0,0,canvas.width,canvas.height));
 
 $('btnViewContract').addEventListener('click', async ()=>{
+  // 새 탭/팝업 대신 같은 화면 안에 띄운다 — 카카오톡 인앱 브라우저 등은 새 탭 자체를 막는 경우가 많다.
   const btn = $('btnViewContract');
-  // 클릭 직후(비동기 작업 전)에 미리 탭을 열어둬야 브라우저 팝업 차단을 피할 수 있다.
-  const newTab = window.open('', '_blank');
   btn.disabled = true;
   const original = btn.textContent;
   btn.textContent = '불러오는 중...';
   try {
-    const res = await fetch('/api/apply/contract-link', { method: 'POST' });
-    const data = await res.json();
-    if (newTab) {
-      newTab.location.href = '/api/apply/contract-sample?token=' + encodeURIComponent(data.token);
-    } else {
-      alert('팝업이 차단되었습니다. 브라우저 팝업 차단을 해제한 뒤 다시 눌러주세요.');
-    }
+    const linkRes = await fetch('/api/apply/contract-link', { method: 'POST' });
+    const linkData = await linkRes.json();
+    const docRes = await fetch('/api/apply/contract-sample?token=' + encodeURIComponent(linkData.token));
+    const html = await docRes.text();
+    $('contractFrame').srcdoc = html;
+    $('contractModal').style.display = 'block';
   } catch (err) {
-    if (newTab) newTab.close();
     alert('계약서를 불러오지 못했습니다. 다시 시도해주세요.');
   } finally {
     btn.disabled = false;
     btn.textContent = original;
   }
+});
+$('btnCloseContract').addEventListener('click', ()=>{
+  $('contractModal').style.display = 'none';
 });
 
 // 신분증 미리보기
