@@ -135,6 +135,10 @@ const COLUMNS = [
   { key: "excessInterest", label: "지연이자(초과청구액)" },
   { key: "depositReturnedAt", label: "보증금반환일" }, // 메뉴 "보증금 반환 처리" 가 채움
   { key: "closedAt", label: "계약종료처리일" },
+  { key: "rejectionNoticeAt", label: "반려통지제출일" }, // /refund-request.html 제출 시 채워짐
+  { key: "rejectionNoticeUrl", label: "반려통지서" },
+  { key: "rejectionReasonNote", label: "반려사유메모" },
+  { key: "rejectionRefundedAt", label: "반려환불일" }, // 메뉴 "반려환불 처리" 가 채움
 ];
 
 function getOrCreateFolder_(name) {
@@ -382,6 +386,79 @@ function returnDeposit_(sheet, data) {
   return { ok: true };
 }
 
+/** 임차인이 홈페이지에서 직접 "퇴실/계약종료 신청"을 할 때 — 계약번호 + 연락처(또는 이메일)로
+ *  본인 계약인지 가볍게 대조하고, 아직 진행 중(계약서 발송완료)인 계약인지 확인한다.
+ *  실제 토큰 발급·메일 발송은 Next.js 쪽에서 이 결과를 받아 처리한다. */
+function findContractForMoveout_(sheet, data) {
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const row = findRowByContractNo_(sheet, data.contractNo);
+  if (row === -1) return { ok: false, error: "계약번호를 찾을 수 없습니다. 다시 확인해주세요." };
+  const get_ = (label) => sheet.getRange(row, header.indexOf(label) + 1).getValue();
+
+  const status = get_("상태");
+  if (status !== "계약서 발송완료") {
+    return { ok: false, error: "진행 중인 계약이 아닙니다(상태: " + status + "). 문의: 010-2356-8836" };
+  }
+
+  const identifier = String(data.identifier || "").trim().toLowerCase();
+  const phone = String(get_("연락처") || "").replace(/-/g, "");
+  const email = String(get_("이메일") || "").trim().toLowerCase();
+  const matchesPhone = identifier.replace(/-/g, "") === phone;
+  const matchesEmail = identifier === email;
+  if (!matchesPhone && !matchesEmail) {
+    return { ok: false, error: "계약번호와 연락처(또는 이메일)가 일치하지 않습니다." };
+  }
+
+  return {
+    ok: true,
+    tenantName: get_("성명"),
+    tenantEmail: email,
+    endDate: get_("희망종료일") instanceof Date
+      ? Utilities.formatDate(get_("희망종료일"), Session.getScriptTimeZone(), "yyyy-MM-dd")
+      : String(get_("희망종료일") || ""),
+  };
+}
+
+/** 사업자등록 반려로 전액 환불을 요청할 때 — 계약번호+연락처(또는 이메일)로 본인 계약 대조,
+ *  반려통지서 파일을 Drive에 저장하고 상태를 "담당자 확인 필요"로 바꾼다.
+ *  실제 환불 여부(제20조②의 임차인 귀책 예외 등)는 담당자가 반려통지서 내용을 보고 판단한다. */
+function submitRejectionRefund_(sheet, data) {
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const row = findRowByContractNo_(sheet, data.contractNo);
+  if (row === -1) return { ok: false, error: "계약번호를 찾을 수 없습니다. 다시 확인해주세요." };
+  const get_ = (label) => sheet.getRange(row, header.indexOf(label) + 1).getValue();
+  const set_ = (label, value) => {
+    const col = header.indexOf(label);
+    if (col >= 0) sheet.getRange(row, col + 1).setValue(value);
+  };
+
+  const status = get_("상태");
+  if (status !== "계약서 발송완료") {
+    return { ok: false, error: "진행 중인 계약이 아닙니다(상태: " + status + "). 문의: 010-2356-8836" };
+  }
+
+  const identifier = String(data.identifier || "").trim().toLowerCase();
+  const phone = String(get_("연락처") || "").replace(/-/g, "");
+  const email = String(get_("이메일") || "").trim().toLowerCase();
+  if (identifier.replace(/-/g, "") !== phone && identifier !== email) {
+    return { ok: false, error: "계약번호와 연락처(또는 이메일)가 일치하지 않습니다." };
+  }
+
+  const noticeUrl = data.noticeDataUrl ? saveImageFile_(data.noticeDataUrl, `${data.contractNo}_반려통지서`) : "";
+  set_("반려통지제출일", formatKstDateTime_(new Date()));
+  set_("반려통지서", noticeUrl);
+  set_("반려사유메모", data.reasonNote || "");
+  set_("상태", "사업자등록반려 환불요청(담당자 확인 필요)");
+
+  return {
+    ok: true,
+    tenantName: get_("성명"),
+    tenantEmail: email,
+    totalPaid: Number(get_("입금신고액")) || 0,
+    noticeUrl,
+  };
+}
+
 /* ========================================================================
  * 시트 메뉴 "OASIS 관리" — 담당자가 시트에서 직접 계약자 단계를 관리한다.
  * 사용법: 관리할 계약자의 "행 중 아무 셀"을 선택한 뒤 메뉴에서 실행.
@@ -395,6 +472,7 @@ function onOpen() {
     .addItem("② 사업자등록 이전증빙 확인 (선택한 행)", "menuConfirmProof_")
     .addItem("③ 보증금 반환·계약종료 처리 (선택한 행)", "menuReturnDeposit_")
     .addItem("④ 쿠폰 발급", "menuIssueCoupon_")
+    .addItem("⑤ 사업자등록 반려환불 처리 (선택한 행)", "menuProcessRejectionRefund_")
     .addToUi();
 }
 
@@ -570,6 +648,36 @@ function menuReturnDeposit_() {
   }
 }
 
+/** ⑤ 사업자등록 반려환불 처리 — 반려통지서(링크)를 확인한 뒤, 전액 환불 처리일을 기록하고 계약을 해지 상태로 닫는다.
+ *  제20조②(외국인 체류자격 등 임차인 귀책) 해당 여부는 반려통지서 내용을 보고 담당자가 직접 판단해야 한다. */
+function menuProcessRejectionRefund_() {
+  const ui = SpreadsheetApp.getUi();
+  try {
+    const { sheet, row, header, contractNo } = getSelectedRow_();
+    const totalPaid = Number(sheet.getRange(row, header.indexOf("입금신고액") + 1).getValue()) || 0;
+    const noticeUrl = sheet.getRange(row, header.indexOf("반려통지서") + 1).getValue();
+    const reasonNote = sheet.getRange(row, header.indexOf("반려사유메모") + 1).getValue();
+
+    const resp = ui.prompt(
+      "사업자등록 반려환불 처리 — " + contractNo,
+      "환불 예정액(전액): " + totalPaid.toLocaleString() + "원\n" +
+      "반려통지서: " + (noticeUrl || "(없음)") + "\n" +
+      "반려사유 메모: " + (reasonNote || "(없음)") + "\n\n" +
+      "반려통지서를 확인했고 환불 처리하시려면 환불일을 입력하세요 (YYYY-MM-DD, 비우면 오늘 " + todayStr_() + ")",
+      ui.ButtonSet.OK_CANCEL,
+    );
+    if (resp.getSelectedButton() !== ui.Button.OK) return;
+    const refundedStr = resp.getResponseText().trim() || todayStr_();
+
+    setCellByLabel_(sheet, row, header, "반려환불일", refundedStr);
+    setCellByLabel_(sheet, row, header, "상태", "계약해지(반려환불완료)");
+
+    ui.alert("반려환불 처리 완료: " + contractNo + "\n환불액 " + totalPaid.toLocaleString() + "원, 처리일 " + refundedStr);
+  } catch (err) {
+    ui.alert("오류: " + err.message);
+  }
+}
+
 function doPost(e) {
   const sheet = getMainSheet_();
   // V8 런타임은 e.postData.contents 를 이미 올바른 UTF-8 문자열로 준다.
@@ -602,6 +710,14 @@ function doPost(e) {
   }
   if (data.action === "returnDeposit") {
     const result = returnDeposit_(sheet, data);
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (data.action === "findContractForMoveout") {
+    const result = findContractForMoveout_(sheet, data);
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (data.action === "submitRejectionRefund") {
+    const result = submitRejectionRefund_(sheet, data);
     return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
   }
   if (data.action === "validateCoupon") {

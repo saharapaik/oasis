@@ -6,7 +6,7 @@ export default function Footer() {
   return (
     <footer className="bg-[#5D4E37] text-[#F5F1E8]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-8">
           {/* Brand */}
           <div className="col-span-1 md:col-span-2">
             <Link href="/" className="text-2xl font-bold text-[#E8B4A4]">
@@ -38,6 +38,28 @@ export default function Footer() {
               <li>
                 <Link href="/blog" className="hover:text-[#F5F1E8] transition-colors">
                   블로그
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* 기존 계약자 */}
+          <div>
+            <h3 className="text-lg font-semibold mb-4">기존 계약자</h3>
+            <ul className="space-y-2 text-[#C4B5A0]">
+              <li>
+                <Link href="/tax-invoice.html" className="hover:text-[#F5F1E8] transition-colors">
+                  세금계산서 신청
+                </Link>
+              </li>
+              <li>
+                <Link href="/moveout-request.html" className="hover:text-[#F5F1E8] transition-colors">
+                  퇴실/계약종료 신청
+                </Link>
+              </li>
+              <li>
+                <Link href="/refund-request.html" className="hover:text-[#F5F1E8] transition-colors">
+                  사업자등록 반려 환불 신청
                 </Link>
               </li>
             </ul>

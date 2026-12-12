@@ -4,6 +4,8 @@ Disallow: /coupon-template.html
 Disallow: /tools/
 Disallow: /apply.html
 Disallow: /tax-invoice.html
+Disallow: /moveout-request.html
+Disallow: /refund-request.html
 
 Sitemap: https://oasis-study.vercel.app/sitemap.xml
 

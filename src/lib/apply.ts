@@ -596,3 +596,51 @@ export async function useCoupon(code: string, contractNo: string): Promise<Coupo
   if (!res.ok) throw new Error(`쿠폰 사용처리 실패: ${await res.text().catch(() => "")}`);
   return (await res.json()) as CouponResult;
 }
+
+export type MoveoutLookupResult = {
+  ok: boolean;
+  error?: string;
+  tenantName?: string;
+  tenantEmail?: string;
+  endDate?: string;
+};
+
+/** 임차인이 홈페이지에서 직접 "퇴실/계약종료 신청"을 할 때 — 계약번호+연락처(또는 이메일)로 본인 계약인지 확인한다. */
+export async function findContractForMoveout(contractNo: string, identifier: string): Promise<MoveoutLookupResult> {
+  const url = must("GAS_WEBHOOK_URL");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "findContractForMoveout", contractNo, identifier }),
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`계약 조회 실패: ${await res.text().catch(() => "")}`);
+  return (await res.json()) as MoveoutLookupResult;
+}
+
+export type RejectionRefundResult = {
+  ok: boolean;
+  error?: string;
+  tenantName?: string;
+  tenantEmail?: string;
+  totalPaid?: number;
+  noticeUrl?: string;
+};
+
+/** 사업자등록 반려로 인한 환불 신청 — 반려통지서를 Drive에 저장하고 상태를 "담당자 확인 필요"로 바꾼다. */
+export async function submitRejectionRefund(params: {
+  contractNo: string;
+  identifier: string;
+  reasonNote: string;
+  noticeDataUrl: string;
+}): Promise<RejectionRefundResult> {
+  const url = must("GAS_WEBHOOK_URL");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "submitRejectionRefund", ...params }),
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`반려환불 신청 실패: ${await res.text().catch(() => "")}`);
+  return (await res.json()) as RejectionRefundResult;
+}

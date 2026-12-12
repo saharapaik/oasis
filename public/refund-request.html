@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OASIS 사업자등록 반려 환불 신청</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    background: #F5F7F4;
+    margin: 0;
+    padding: 24px 16px 80px;
+    color: #3C332A;
+    font-size: 15px;
+    line-height: 1.65;
+  }
+  .wrap { max-width: 480px; margin: 0 auto; }
+  h1 { font-size: 20px; color: #5D4E37; margin: 0 0 6px; }
+  .sub { color: #8B6F47; font-size: 13px; margin-bottom: 24px; }
+  .card { background: #fff; border-radius: 14px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  label { display: block; font-size: 13px; color: #6B5D52; margin-top: 12px; margin-bottom: 4px; }
+  input[type=text], textarea {
+    width: 100%; padding: 10px; border: 1px solid #D4C9B8; border-radius: 8px; font-size: 15px; font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 60px; }
+  button {
+    cursor: pointer; border: none; border-radius: 8px; padding: 14px; font-size: 14px; font-weight: 700;
+    background: #7A9D7C; color: #fff; width: 100%;
+  }
+  button:disabled { background: #c9d4c8; cursor: not-allowed; }
+  .hint { font-size: 12px; color: #999; margin-top: 4px; }
+  .warn { font-size: 12px; color: #b8420a; margin-top: 8px; }
+  #result { display: none; text-align: center; padding: 40px 20px; }
+  #result.show { display: block; }
+  #formArea.hide { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>OASIS 사업자등록 반려 환불 신청</h1>
+  <p class="sub">관할 세무서로부터 사업자등록 반려 통지를 받으신 경우, 아래 정보와 반려통지서를 제출해주시면 확인 후 전액 환불해드립니다.</p>
+
+  <div id="formArea">
+    <div class="card">
+      <label>계약번호 (신청 시 받으신 번호, 예: OASIS-신청-1212-1234)</label>
+      <input type="text" id="contractNo">
+      <label>연락처 또는 이메일 (계약 시 등록하신 것과 동일하게)</label>
+      <input type="text" id="identifier" placeholder="010-0000-0000 또는 example@email.com">
+      <label>반려 사유 (세무서 통지 내용을 간단히 적어주세요)</label>
+      <textarea id="reasonNote" placeholder="예: 업종이 비상주사무실 등록 불가 업종이라는 이유로 반려"></textarea>
+      <label>반려통지서 (이미지 또는 PDF)</label>
+      <input type="file" id="noticeFile" accept="image/*,application/pdf">
+      <img id="noticePreview" style="max-width:100%;margin-top:8px;border-radius:8px;display:none;">
+    </div>
+
+    <button id="btnSubmit" type="button">신청 제출</button>
+    <div class="warn" id="submitError" style="display:none;"></div>
+  </div>
+
+  <div id="result">
+    <h2 style="color:#5D4E37;">신청이 접수되었습니다</h2>
+    <p class="hint">반려통지서 확인 후 담당자가 환불 처리를 진행합니다. 문의: 카카오톡 채널 또는 010-2356-8836</p>
+  </div>
+</div>
+
+<script>
+function $(id){ return document.getElementById(id); }
+
+(function prefill(){
+  const p = new URLSearchParams(window.location.search);
+  if (p.has('contractNo')) $('contractNo').value = p.get('contractNo');
+})();
+
+let noticeDataUrl = null;
+$('noticeFile').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    noticeDataUrl = reader.result;
+    if (file.type.indexOf('image') === 0) {
+      $('noticePreview').src = noticeDataUrl;
+      $('noticePreview').style.display = 'block';
+    } else {
+      $('noticePreview').style.display = 'none';
+    }
+  };
+  reader.readAsDataURL(file);
+});
+
+$('btnSubmit').addEventListener('click', async ()=>{
+  const errEl = $('submitError');
+  errEl.style.display = 'none';
+
+  const contractNo = $('contractNo').value.trim();
+  const identifier = $('identifier').value.trim();
+  if (!contractNo || !identifier) {
+    errEl.textContent = '계약번호와 연락처(또는 이메일)를 입력해주세요.';
+    errEl.style.display = 'block';
+    return;
+  }
+  if (!noticeDataUrl) {
+    errEl.textContent = '반려통지서를 첨부해주세요.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  $('btnSubmit').disabled = true;
+  $('btnSubmit').textContent = '제출 중...';
+  try {
+    const payload = {
+      contractNo,
+      identifier,
+      reasonNote: $('reasonNote').value.trim(),
+      noticeDataUrl,
+    };
+    const res = await fetch('/api/apply/rejection-refund/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '제출 실패');
+
+    $('formArea').classList.add('hide');
+    $('result').classList.add('show');
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.style.display = 'block';
+  } finally {
+    $('btnSubmit').disabled = false;
+    $('btnSubmit').textContent = '신청 제출';
+  }
+});
+</script>
+</body>
+</html>
