@@ -24,6 +24,8 @@ type ApplyPayload = {
   depositorName?: string;
   idPhotoDataUrl?: string;
   signatureDataUrl?: string;
+  totalPaid?: number;
+  agreePaid?: boolean;
   agreePrivacy?: boolean;
   agreeDeposit?: boolean;
   agreePledge?: boolean;
@@ -52,7 +54,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: `필수 항목이 비어 있습니다: ${key}` }, { status: 400 });
       }
     }
-    if (!body.agreePrivacy || !body.agreeDeposit || !body.agreePledge) {
+    if (!body.agreePaid || !body.agreePrivacy || !body.agreeDeposit || !body.agreePledge) {
       return NextResponse.json({ error: "필수 동의 항목에 모두 체크해주세요." }, { status: 400 });
     }
     if (!verifyVerifiedToken(body.verifiedToken!, body.phone!)) {
@@ -83,6 +85,7 @@ export async function POST(req: Request) {
       `선택 플랜: ${body.planLabel || "-"}`,
       `희망 기간: ${body.startDate || "-"} ~ ${body.endDate || "-"} (호실은 담당자 배정)`,
       `환급계좌: ${body.refundBank} ${body.refundAccountNo} (예금주 ${body.depositorName}) — 성명 일치: ${nameMatch ? "✅ 일치" : "⚠️ 불일치, 확인 필요"}`,
+      `입금 신고액: ${(body.totalPaid || 0).toLocaleString("ko-KR")}원 (본인 신고 — 실제 입금 여부는 은행 앱에서 대조 확인 필요) ⚠️ 입금확인 전까지 계약 미확정`,
       ``,
       `계약서 생성기(값 자동입력): ${generatorUrl}`,
     ]
@@ -112,6 +115,7 @@ export async function POST(req: Request) {
       bank: body.refundBank!,
       accountNo: body.refundAccountNo!,
       depositor: body.depositorName!,
+      totalPaid: body.totalPaid || 0,
       nameMatch: nameMatch ? "일치" : "불일치",
       smsVerified: smsBypassed ? "우회(테스트)" : "완료",
       status: smsBypassed ? "⚠️SMS우회 신청접수(담당자 확인 대기)" : "신청접수(담당자 확인 대기)",

@@ -35,6 +35,7 @@ const COLUMNS = [
   { key: "bank", label: "환급은행" },
   { key: "accountNo", label: "환급계좌번호" },
   { key: "depositor", label: "예금주" },
+  { key: "totalPaid", label: "입금신고액" }, // 고객이 신고한 금액(부가세+보증금 포함) — 실제 입금 여부는 입금확인 칸에서 대조
   { key: "nameMatch", label: "예금주일치" },
   { key: "smsVerified", label: "SMS본인확인" },
   { key: "status", label: "상태" },

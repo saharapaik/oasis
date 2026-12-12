@@ -86,7 +86,25 @@
     </div>
 
     <div class="card">
-      <h2>4. 휴대전화 본인확인</h2>
+      <h2>4. 입금 안내 및 확인</h2>
+      <div style="background:#F5F1E8;border-radius:10px;padding:14px;font-size:14px;">
+        <div>임대료 합계(부가세 포함): <b id="payRentDisplay">플랜을 먼저 선택하세요</b></div>
+        <div>이용보증금: <b id="payDepositDisplay"></b></div>
+        <div style="margin-top:6px;font-size:17px;">총 입금액: <b id="payTotalDisplay" style="color:#5D4E37;"></b></div>
+      </div>
+      <p class="hint" style="margin-top:10px;">
+        아래 계좌로 총 입금액을 보내주시면 접수가 완료됩니다.<br>
+        <b id="oasisBankInfo">KB국민은행 824201-00-092851 (예금주: 주식회사 사하라)</b>
+      </p>
+      <p class="hint">이용보증금 50,000원은 보관되었다가, <b>퇴실 처리(계약 종료 및 사업자등록 주소 이전 확인)가 끝난 뒤</b> 위에서 등록하신 환급계좌로 돌려드립니다.</p>
+      <div class="consent">
+        <input type="checkbox" id="agreePaid">
+        <span>(필수) 위 총 입금액을 입금자명 <span id="payerNameNote">(예금주명과 동일)</span>으로 입금했습니다.</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>5. 휴대전화 본인확인</h2>
       <label>휴대전화 번호</label>
       <div class="row2">
         <div><input type="tel" id="phone" placeholder="010-0000-0000"></div>
@@ -103,21 +121,21 @@
     </div>
 
     <div class="card">
-      <h2>5. 신분증 사본</h2>
+      <h2>6. 신분증 사본</h2>
       <p class="hint">주민등록증·운전면허증 등 신분증 사진을 올려주세요. 주민등록번호 뒷자리는 가려서 촬영해 주세요.</p>
       <input type="file" id="idPhoto" accept="image/*" capture="environment">
       <img id="idPhotoPreview" style="max-width:100%;margin-top:8px;border-radius:8px;display:none;">
     </div>
 
     <div class="card">
-      <h2>6. 서명</h2>
+      <h2>7. 서명</h2>
       <p class="hint">아래 칸에 손가락이나 마우스로 서명해주세요.</p>
       <div class="sigbox"><canvas id="sigPad"></canvas></div>
       <button class="btn-ghost" type="button" id="btnClearSig" style="margin-top:6px;">지우기</button>
     </div>
 
     <div class="card">
-      <h2>7. 약관 동의</h2>
+      <h2>8. 약관 동의</h2>
       <div class="consent">
         <input type="checkbox" id="agreePrivacy">
         <span>(필수) 계약체결·사업자등록 지원·우편물 관리를 위해 성명·생년월일·연락처·주소 등 개인정보를 수집·이용하는 것에 동의합니다. 주민등록번호 전체는 수집하지 않습니다.</span>
@@ -187,14 +205,33 @@ function addMonthsMinusDay(startStr, months){
   return `${y}-${m}-${day}`;
 }
 
+const OFFICE_DEPOSIT = 50000; // src/lib/site.ts OFFICE_DEPOSIT 와 동일 — 바뀌면 같이 고칠 것
 let computedEndDate = '';
+let computedTotal = 0;
+
 function recalcEndDate(){
   const plan = PLAN_OPTIONS[$('planOption').value];
   computedEndDate = addMonthsMinusDay($('startDate').value, plan.months);
   $('endDateDisplay').value = computedEndDate || '시작일을 먼저 선택하세요';
+  recalcPayment();
 }
+
+function recalcPayment(){
+  const plan = PLAN_OPTIONS[$('planOption').value];
+  const lump = plan.rent * plan.months;
+  const rentWithVat = Math.round(lump * 1.1);
+  computedTotal = rentWithVat + OFFICE_DEPOSIT;
+  $('payRentDisplay').textContent = `${rentWithVat.toLocaleString('ko-KR')}원 (${plan.months}개월×${plan.rent.toLocaleString('ko-KR')}원 + 부가세 10%)`;
+  $('payDepositDisplay').textContent = `${OFFICE_DEPOSIT.toLocaleString('ko-KR')}원 (부가세 없음, 퇴실 처리 후 환급)`;
+  $('payTotalDisplay').textContent = `${computedTotal.toLocaleString('ko-KR')}원`;
+}
+
 $('planOption').addEventListener('change', recalcEndDate);
 $('startDate').addEventListener('change', recalcEndDate);
+$('depositorName').addEventListener('input', () => {
+  const name = $('depositorName').value.trim();
+  $('payerNameNote').textContent = name ? `(${name})` : '(예금주명과 동일)';
+});
 recalcEndDate();
 
 $('tenantName').addEventListener('input', syncDepositorWarn);
@@ -336,6 +373,11 @@ $('btnSubmit').addEventListener('click', async ()=>{
     errEl.style.display = 'block';
     return;
   }
+  if(!$('agreePaid').checked){
+    errEl.textContent = '총 입금액을 입금하신 뒤 "입금했습니다"에 체크해주세요.';
+    errEl.style.display = 'block';
+    return;
+  }
   if(!$('agreePrivacy').checked || !$('agreeDeposit').checked || !$('agreePledge').checked){
     errEl.textContent = '필수 동의 항목에 모두 체크해주세요.';
     errEl.style.display = 'block';
@@ -363,6 +405,8 @@ $('btnSubmit').addEventListener('click', async ()=>{
       depositorName: $('depositorName').value,
       idPhotoDataUrl,
       signatureDataUrl: canvas.toDataURL('image/png'),
+      totalPaid: computedTotal,
+      agreePaid: $('agreePaid').checked,
       agreePrivacy: $('agreePrivacy').checked,
       agreeDeposit: $('agreeDeposit').checked,
       agreePledge: $('agreePledge').checked,
