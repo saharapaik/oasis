@@ -135,9 +135,18 @@
 
     <div class="card">
       <h2>6. 신분증 사본</h2>
-      <p class="hint">주민등록증·운전면허증 등 신분증 사진을 올려주세요. 주민등록번호 뒷자리는 가려서 촬영해 주세요.</p>
+      <p class="hint">주민등록증·운전면허증 등 신분증 사진을 그대로 올려주세요(뒷자리를 가리지 않아도 됩니다).</p>
       <input type="file" id="idPhoto" accept="image/*" capture="environment">
-      <img id="idPhotoPreview" style="max-width:100%;margin-top:8px;border-radius:8px;display:none;">
+      <div id="idPhotoBox" style="display:none;margin-top:10px;">
+        <p class="hint" style="color:#b8420a;">⚠️ 주민등록번호를 손가락(또는 마우스)으로 사진 위에 네모를 그려서 가려주세요.</p>
+        <div id="idPhotoWrap" style="position:relative;width:100%;">
+          <canvas id="idPhotoCanvas" style="width:100%;display:block;border-radius:8px;border:1px solid #D4C9B8;touch-action:none;"></canvas>
+          <canvas id="idPhotoOverlay" style="position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;"></canvas>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:6px;">
+          <button type="button" class="btn-ghost" id="btnResetIdPhoto" style="font-size:12px;padding:6px 12px;">다시 가리기(초기화)</button>
+        </div>
+      </div>
     </div>
 
     <div class="card">
@@ -368,19 +377,89 @@ $('btnCloseContract').addEventListener('click', ()=>{
   $('contractModal').style.display = 'none';
 });
 
-// 신분증 미리보기
+// 신분증 사본: 업로드 후 화면에서 직접 드래그로 주민등록번호를 가린다(서버로는 가려진 이미지만 전송됨).
 let idPhotoDataUrl = null;
+let idPhotoImg = null;
+const MAX_ID_PHOTO_WIDTH = 900;
+const idPhotoCanvas = $('idPhotoCanvas');
+const idPhotoCtx = idPhotoCanvas.getContext('2d');
+const idPhotoOverlay = $('idPhotoOverlay');
+const idPhotoOverlayCtx = idPhotoOverlay.getContext('2d');
+
+function updateIdPhotoDataUrl(){
+  idPhotoDataUrl = idPhotoCanvas.toDataURL('image/jpeg', 0.85);
+}
+
+function drawIdPhotoBase(){
+  const scale = Math.min(1, MAX_ID_PHOTO_WIDTH / idPhotoImg.width);
+  idPhotoCanvas.width = Math.round(idPhotoImg.width * scale);
+  idPhotoCanvas.height = Math.round(idPhotoImg.height * scale);
+  idPhotoOverlay.width = idPhotoCanvas.width;
+  idPhotoOverlay.height = idPhotoCanvas.height;
+  idPhotoCtx.drawImage(idPhotoImg, 0, 0, idPhotoCanvas.width, idPhotoCanvas.height);
+  updateIdPhotoDataUrl();
+}
+
 $('idPhoto').addEventListener('change', (e)=>{
   const file = e.target.files[0];
   if(!file) return;
   const reader = new FileReader();
   reader.onload = () => {
-    idPhotoDataUrl = reader.result;
-    $('idPhotoPreview').src = idPhotoDataUrl;
-    $('idPhotoPreview').style.display = 'block';
+    idPhotoImg = new Image();
+    idPhotoImg.onload = () => {
+      $('idPhotoBox').style.display = 'block';
+      drawIdPhotoBase();
+    };
+    idPhotoImg.src = reader.result;
   };
   reader.readAsDataURL(file);
 });
+
+$('btnResetIdPhoto').addEventListener('click', () => {
+  if (idPhotoImg) drawIdPhotoBase();
+});
+
+let idMaskStart = null;
+function idPhotoPos(e){
+  const rect = idPhotoCanvas.getBoundingClientRect();
+  const p = e.touches ? (e.touches[0] || e.changedTouches[0]) : e;
+  return {
+    x: (p.clientX - rect.left) * (idPhotoCanvas.width / rect.width),
+    y: (p.clientY - rect.top) * (idPhotoCanvas.height / rect.height),
+  };
+}
+function idPhotoDown(e){ idMaskStart = idPhotoPos(e); e.preventDefault(); }
+function idPhotoMove(e){
+  if (!idMaskStart) return;
+  const p = idPhotoPos(e);
+  idPhotoOverlayCtx.clearRect(0, 0, idPhotoOverlay.width, idPhotoOverlay.height);
+  idPhotoOverlayCtx.strokeStyle = '#ff3333';
+  idPhotoOverlayCtx.lineWidth = 3;
+  idPhotoOverlayCtx.strokeRect(
+    Math.min(idMaskStart.x, p.x), Math.min(idMaskStart.y, p.y),
+    Math.abs(p.x - idMaskStart.x), Math.abs(p.y - idMaskStart.y),
+  );
+  e.preventDefault();
+}
+function idPhotoUp(e){
+  if (!idMaskStart) return;
+  const end = idPhotoPos(e);
+  idPhotoOverlayCtx.clearRect(0, 0, idPhotoOverlay.width, idPhotoOverlay.height);
+  const x = Math.min(idMaskStart.x, end.x), y = Math.min(idMaskStart.y, end.y);
+  const w = Math.abs(end.x - idMaskStart.x), h = Math.abs(end.y - idMaskStart.y);
+  if (w > 3 && h > 3) {
+    idPhotoCtx.fillStyle = '#000';
+    idPhotoCtx.fillRect(x, y, w, h);
+    updateIdPhotoDataUrl();
+  }
+  idMaskStart = null;
+}
+idPhotoOverlay.addEventListener('mousedown', idPhotoDown);
+idPhotoOverlay.addEventListener('mousemove', idPhotoMove);
+window.addEventListener('mouseup', idPhotoUp);
+idPhotoOverlay.addEventListener('touchstart', idPhotoDown, { passive: false });
+idPhotoOverlay.addEventListener('touchmove', idPhotoMove, { passive: false });
+idPhotoOverlay.addEventListener('touchend', idPhotoUp);
 
 // 주소 검색 (다음/카카오 우편번호 서비스)
 $('btnAddrSearch').addEventListener('click', () => {
