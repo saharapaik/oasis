@@ -128,14 +128,29 @@
     </div>
 
     <div class="card">
-      <h2>7. 서명</h2>
-      <p class="hint">아래 칸에 손가락이나 마우스로 서명해주세요.</p>
+      <h2>7. 입력값 확인</h2>
+      <p class="hint">서명 전에 아래 내용이 정확한지 확인해주세요. 틀린 부분이 있으면 위로 올라가 수정해주세요.</p>
+      <div style="background:#F5F1E8;border-radius:10px;padding:14px;font-size:14px;line-height:1.9;">
+        <div>성명 / 생년월일: <b id="cfName"></b> / <b id="cfBirth"></b></div>
+        <div>연락처 / 이메일: <b id="cfPhone"></b> / <b id="cfEmail"></b></div>
+        <div>주소: <b id="cfAddress"></b></div>
+        <div>선택 플랜: <b id="cfPlan"></b></div>
+        <div>계약기간: <b id="cfPeriod"></b></div>
+        <div>환급계좌: <b id="cfBank"></b> (예금주 <b id="cfDepositor"></b>)</div>
+        <div style="margin-top:6px;">총 입금액: <b id="cfTotal" style="color:#5D4E37;"></b></div>
+      </div>
+      <button class="btn-ghost" type="button" id="btnViewContract" style="width:100%;margin-top:12px;">📄 계약서 전문 보기</button>
+    </div>
+
+    <div class="card">
+      <h2>8. 서명</h2>
+      <p class="hint">위 내용 확인 후, 아래 칸에 손가락이나 마우스로 서명해주세요.</p>
       <div class="sigbox"><canvas id="sigPad"></canvas></div>
       <button class="btn-ghost" type="button" id="btnClearSig" style="margin-top:6px;">지우기</button>
     </div>
 
     <div class="card">
-      <h2>8. 약관 동의</h2>
+      <h2>9. 약관 동의</h2>
       <div class="consent">
         <input type="checkbox" id="agreePrivacy">
         <span>(필수) 계약체결·사업자등록 지원·우편물 관리를 위해 성명·생년월일·연락처·주소 등 개인정보를 수집·이용하는 것에 동의합니다. 주민등록번호 전체는 수집하지 않습니다.</span>
@@ -224,7 +239,32 @@ function recalcPayment(){
   $('payRentDisplay').textContent = `${rentWithVat.toLocaleString('ko-KR')}원 (${plan.months}개월×${plan.rent.toLocaleString('ko-KR')}원 + 부가세 10%)`;
   $('payDepositDisplay').textContent = `${OFFICE_DEPOSIT.toLocaleString('ko-KR')}원 (부가세 없음, 퇴실 처리 후 환급)`;
   $('payTotalDisplay').textContent = `${computedTotal.toLocaleString('ko-KR')}원`;
+  updateConfirmSummary();
 }
+
+function blank(v, unit){ return v ? v + (unit || '') : '(미입력)'; }
+
+function updateConfirmSummary(){
+  const plan = PLAN_OPTIONS[$('planOption').value];
+  $('cfName').textContent = blank($('tenantName').value);
+  $('cfBirth').textContent = blank($('tenantBirth').value);
+  $('cfPhone').textContent = blank($('phone').value);
+  $('cfEmail').textContent = blank($('tenantEmail').value);
+  $('cfAddress').textContent = blank($('tenantAddress').value);
+  $('cfPlan').textContent = plan.label;
+  $('cfPeriod').textContent = ($('startDate').value && computedEndDate)
+    ? `${$('startDate').value} ~ ${computedEndDate}`
+    : '(시작일을 입력하세요)';
+  $('cfBank').textContent = ($('refundBank').value && $('refundAccountNo').value)
+    ? `${$('refundBank').value} ${$('refundAccountNo').value}`
+    : '(미입력)';
+  $('cfDepositor').textContent = blank($('depositorName').value);
+  $('cfTotal').textContent = `${computedTotal.toLocaleString('ko-KR')}원`;
+}
+
+['tenantName','tenantBirth','phone','tenantEmail','tenantAddress','refundBank','refundAccountNo','depositorName'].forEach((id) => {
+  $(id).addEventListener('input', updateConfirmSummary);
+});
 
 $('planOption').addEventListener('change', recalcEndDate);
 $('startDate').addEventListener('change', recalcEndDate);
@@ -270,6 +310,23 @@ canvas.addEventListener('touchstart', e=>{ drawing=true; const p=pos(e); ctx.beg
 canvas.addEventListener('touchmove', e=>{ if(!drawing) return; const p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); e.preventDefault(); }, {passive:false});
 canvas.addEventListener('touchend', ()=> drawing=false);
 $('btnClearSig').addEventListener('click', ()=> ctx.clearRect(0,0,canvas.width,canvas.height));
+
+$('btnViewContract').addEventListener('click', async ()=>{
+  const btn = $('btnViewContract');
+  btn.disabled = true;
+  const original = btn.textContent;
+  btn.textContent = '불러오는 중...';
+  try {
+    const res = await fetch('/api/apply/contract-link', { method: 'POST' });
+    const data = await res.json();
+    window.open('/api/apply/contract-sample?token=' + encodeURIComponent(data.token), '_blank');
+  } catch (err) {
+    alert('계약서를 불러오지 못했습니다. 다시 시도해주세요.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = original;
+  }
+});
 
 // 신분증 미리보기
 let idPhotoDataUrl = null;

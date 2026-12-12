@@ -70,6 +70,28 @@ export function verifyVerifiedToken(token: string, phone: string): boolean {
   }
 }
 
+export type LinkPayload = { purpose: string; exp: number };
+
+/** 범용 서명 링크 토큰 — 홈페이지에 공개하지 않고, 신청 흐름 중에만 발급하는 열람 링크용. */
+export function signLinkToken(purpose: string, ttlMs: number): string {
+  const payload: LinkPayload = { purpose, exp: Date.now() + ttlMs };
+  const body = b64url(JSON.stringify(payload));
+  const sig = hmac(body);
+  return `${body}.${sig}`;
+}
+
+export function verifyLinkToken(token: string, purpose: string): boolean {
+  const [body, sig] = (token || "").split(".");
+  if (!body || !sig) return false;
+  if (hmac(body) !== sig) return false;
+  try {
+    const payload = JSON.parse(fromB64url(body)) as LinkPayload;
+    return payload.purpose === purpose && Date.now() <= payload.exp;
+  } catch {
+    return false;
+  }
+}
+
 /** 네이버클라우드 SENS 로 문자 발송. 발신번호는 NCP 콘솔에 사전등록된 번호여야 한다. */
 export async function sendSms(to: string, content: string): Promise<void> {
   const accessKey = must("NCP_ACCESS_KEY");
