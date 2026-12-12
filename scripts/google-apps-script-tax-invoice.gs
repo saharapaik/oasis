@@ -89,12 +89,20 @@ function doPost(e) {
 
   const fileUrl = data.bizCertDataUrl ? saveCertFile_(data.bizCertDataUrl, data.contractNo || "미상") : "";
 
-  const row = COLUMNS.map((c) => {
-    if (c.key === "receivedAt") return data.receivedAt || new Date().toISOString();
-    if (c.key === "fileUrl") return fileUrl;
-    return data[c.key] !== undefined ? data[c.key] : "";
+  // 라벨로 실제 컬럼 위치를 찾아서 쓴다 (위치 기반 appendRow는 헤더 순서가 어긋나면
+  // 값이 잘못된 칸에 들어가는 버그가 있었다 — apply-log.gs 쪽에서 실제로 발생 확인됨).
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const rowValues = new Array(header.length).fill("");
+  COLUMNS.forEach((c) => {
+    const col = header.indexOf(c.label);
+    if (col === -1) return;
+    let value;
+    if (c.key === "receivedAt") value = data.receivedAt || new Date().toISOString();
+    else if (c.key === "fileUrl") value = fileUrl;
+    else value = data[c.key] !== undefined ? data[c.key] : "";
+    rowValues[col] = value;
   });
-  sheet.appendRow(row);
+  sheet.getRange(sheet.getLastRow() + 1, 1, 1, header.length).setValues([rowValues]);
 
   return ContentService.createTextOutput(JSON.stringify({ ok: true, fileUrl }))
     .setMimeType(ContentService.MimeType.JSON);

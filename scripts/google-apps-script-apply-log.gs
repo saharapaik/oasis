@@ -471,13 +471,24 @@ function doPost(e) {
   const idPhotoUrl = saveImageFile_(data.idPhotoDataUrl, `${data.contractNo}_신분증`);
   const signatureUrl = saveImageFile_(data.signatureDataUrl, `${data.contractNo}_서명`);
 
-  const row = COLUMNS.map((c) => {
-    if (c.key === "receivedAt") return data.receivedAt || new Date().toISOString();
-    if (c.key === "idPhotoUrl") return idPhotoUrl;
-    if (c.key === "signatureUrl") return signatureUrl;
-    return data[c.key] !== undefined ? data[c.key] : "";
+  // 주의: 반드시 "라벨로 실제 컬럼 위치를 찾아서" 쓴다. 이 시트의 실제 헤더 순서가
+  // 과거 수동 편집(레거시 컬럼 등)으로 COLUMNS 배열 순서와 달라져 있어서,
+  // 예전의 위치 기반 appendRow(COLUMNS.map(...))는 값이 전혀 다른 칸에 들어가는
+  // 심각한 버그가 있었다(예: 이메일 값이 "희망호실" 칸에 저장됨). 재발 방지를 위해
+  // 앞으로는 항상 header.indexOf(라벨)로 실제 칸을 찾아서 쓴다.
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const rowValues = new Array(header.length).fill("");
+  COLUMNS.forEach((c) => {
+    const col = header.indexOf(c.label);
+    if (col === -1) return; // ensureHeader_ 가 먼저 실행되므로 이론상 없음 — 안전장치
+    let value;
+    if (c.key === "receivedAt") value = data.receivedAt || new Date().toISOString();
+    else if (c.key === "idPhotoUrl") value = idPhotoUrl;
+    else if (c.key === "signatureUrl") value = signatureUrl;
+    else value = data[c.key] !== undefined ? data[c.key] : "";
+    rowValues[col] = value;
   });
-  sheet.appendRow(row);
+  sheet.getRange(sheet.getLastRow() + 1, 1, 1, header.length).setValues([rowValues]);
 
   return ContentService.createTextOutput(JSON.stringify({ ok: true, idPhotoUrl, signatureUrl }))
     .setMimeType(ContentService.MimeType.JSON);
