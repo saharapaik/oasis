@@ -261,6 +261,82 @@ export async function sendEmail(params: {
   if (!res.ok) throw new Error(`이메일 발송 실패: ${await res.text().catch(() => "")}`);
 }
 
+export type RenewalPayload = {
+  contractNo: string;
+  tenantName: string;
+  tenantEmail: string;
+  endDate: string;
+  which: string;
+  exp: number;
+};
+
+/** 계약 종료 10일전/3일전 알림 링크 토큰 — 재계약/만료확인 선택 페이지용. */
+export function signRenewalToken(data: Omit<RenewalPayload, "exp">, ttlMs: number): string {
+  const payload: RenewalPayload = { ...data, exp: Date.now() + ttlMs };
+  const body = b64url(JSON.stringify(payload));
+  const sig = hmac(body);
+  return `${body}.${sig}`;
+}
+
+export function verifyRenewalToken(token: string): RenewalPayload | null {
+  const [body, sig] = (token || "").split(".");
+  if (!body || !sig) return null;
+  if (hmac(body) !== sig) return null;
+  try {
+    const payload = JSON.parse(fromB64url(body)) as RenewalPayload;
+    if (Date.now() > payload.exp) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+export type EndingSoonContract = {
+  contractNo: string;
+  name: string;
+  email: string;
+  endDate: string;
+  which: string;
+};
+
+/** 구글시트에서 종료 10일전/3일전이고 아직 알림을 보내지 않은 계약 목록을 받아온다. */
+export async function findEndingSoonContracts(): Promise<EndingSoonContract[]> {
+  const url = must("GAS_WEBHOOK_URL");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "findEndingSoon" }),
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`종료예정 계약 조회 실패: ${await res.text().catch(() => "")}`);
+  const json = (await res.json().catch(() => ({ results: [] }))) as { results?: EndingSoonContract[] };
+  return json.results || [];
+}
+
+/** 알림을 보냈다는 사실을 구글시트에 기록해 같은 알림이 중복 발송되지 않게 한다. */
+export async function markReminderSent(contractNo: string, which: string): Promise<void> {
+  const url = must("GAS_WEBHOOK_URL");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "markReminderSent", contractNo, which }),
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`알림발송 기록 실패: ${await res.text().catch(() => "")}`);
+}
+
+/** 임차인이 재계약/만료확인 중 선택한 결과를 구글시트에 기록한다. */
+export async function recordRenewalChoice(contractNo: string, choice: string): Promise<void> {
+  const url = must("GAS_WEBHOOK_URL");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "recordRenewalChoice", contractNo, choice }),
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`갱신선택 기록 실패: ${await res.text().catch(() => "")}`);
+}
+
 /** Google Drive "/file/d/<id>/view" 링크를 바이트를 직접 내려주는 다운로드 링크로 바꾼다. */
 function toDriveDirectUrl(url: string): string {
   const m = /\/file\/d\/([^/]+)/.exec(url);

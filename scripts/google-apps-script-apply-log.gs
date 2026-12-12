@@ -45,6 +45,10 @@ const COLUMNS = [
   { key: "signatureUrl", label: "서명" },
   { key: "status", label: "상태" },
   { key: "depositConfirmed", label: "입금확인" }, // 직원이 실제 입금 확인 후 시트에서 직접 체크/기록
+  { key: "reminder10At", label: "10일전알림" }, // findEndingSoon/markReminderSent 가 채움
+  { key: "reminder3At", label: "3일전알림" },
+  { key: "renewalChoice", label: "갱신선택" }, // "재계약" | "계약만료" — recordRenewalChoice 가 채움
+  { key: "renewalChoiceAt", label: "선택일시" },
 ];
 
 function getOrCreateFolder_(name) {
@@ -90,19 +94,109 @@ function updateStatus_(sheet, data) {
   return { ok: true };
 }
 
+/** 헤더 행에 COLUMNS 의 라벨이 빠짐없이 있도록 맞춘다. 기존 시트에 새 컬럼(알림/갱신선택 등)을 추가할 때
+ *  사용자가 직접 시트를 편집하지 않아도 되도록 끝에 자동으로 덧붙인다. */
+function ensureHeader_(sheet) {
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(COLUMNS.map((c) => c.label));
+    sheet.setFrozenRows(1);
+    return;
+  }
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const missing = COLUMNS.map((c) => c.label).filter((label) => header.indexOf(label) === -1);
+  if (missing.length > 0) {
+    sheet.getRange(1, sheet.getLastColumn() + 1, 1, missing.length).setValues([missing]);
+  }
+}
+
+function parseDate_(s) {
+  const parts = String(s || "").split("-");
+  if (parts.length !== 3) return null;
+  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function daysBetween_(from, to) {
+  const MS = 24 * 60 * 60 * 1000;
+  const a = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  const b = new Date(to.getFullYear(), to.getMonth(), to.getDate());
+  return Math.round((b - a) / MS);
+}
+
+/** 상태가 "계약서 발송완료"이고 아직 갱신선택이 없는 계약 중,
+ *  오늘로부터 종료일까지 정확히 10일 또는 3일 남았고 해당 알림을 아직 안 보낸 것을 찾는다. */
+function findEndingSoon_(sheet) {
+  const values = sheet.getDataRange().getValues();
+  const header = values[0] || [];
+  const idx = {};
+  COLUMNS.forEach((c) => { idx[c.key] = header.indexOf(c.label); });
+  const today = new Date();
+  const results = [];
+  for (let i = 1; i < values.length; i++) {
+    const row = values[i];
+    if (row[idx.status] !== "계약서 발송완료") continue;
+    if (idx.renewalChoice >= 0 && row[idx.renewalChoice]) continue; // 이미 선택 완료
+    const endDate = parseDate_(row[idx.endDate]);
+    if (!endDate) continue;
+    const d = daysBetween_(today, endDate);
+    let which = "";
+    if (d === 10 && !(idx.reminder10At >= 0 && row[idx.reminder10At])) which = "10일전";
+    else if (d === 3 && !(idx.reminder3At >= 0 && row[idx.reminder3At])) which = "3일전";
+    if (!which) continue;
+    results.push({
+      contractNo: row[idx.contractNo],
+      name: row[idx.name],
+      email: row[idx.email],
+      endDate: row[idx.endDate],
+      which,
+    });
+  }
+  return results;
+}
+
+function markReminderSent_(sheet, data) {
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const row = findRowByContractNo_(sheet, data.contractNo);
+  if (row === -1) return { ok: false, error: "계약번호를 찾을 수 없습니다: " + data.contractNo };
+  const label = data.which === "10일전" ? "10일전알림" : "3일전알림";
+  const col = header.indexOf(label);
+  if (col >= 0) sheet.getRange(row, col + 1).setValue(new Date().toISOString());
+  return { ok: true };
+}
+
+function recordRenewalChoice_(sheet, data) {
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const row = findRowByContractNo_(sheet, data.contractNo);
+  if (row === -1) return { ok: false, error: "계약번호를 찾을 수 없습니다: " + data.contractNo };
+  const updates = { 갱신선택: data.choice, 선택일시: new Date().toISOString() };
+  Object.keys(updates).forEach((label) => {
+    const col = header.indexOf(label);
+    if (col >= 0) sheet.getRange(row, col + 1).setValue(updates[label]);
+  });
+  return { ok: true };
+}
+
 function doPost(e) {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
   // V8 런타임은 e.postData.contents 를 이미 올바른 UTF-8 문자열로 준다.
   const data = JSON.parse(e.postData.contents);
+  ensureHeader_(sheet);
 
   if (data.action === "updateStatus") {
     const result = updateStatus_(sheet, data);
     return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
   }
-
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(COLUMNS.map((c) => c.label));
-    sheet.setFrozenRows(1);
+  if (data.action === "findEndingSoon") {
+    const results = findEndingSoon_(sheet);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, results })).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (data.action === "markReminderSent") {
+    const result = markReminderSent_(sheet, data);
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (data.action === "recordRenewalChoice") {
+    const result = recordRenewalChoice_(sheet, data);
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
   }
 
   const idPhotoUrl = saveImageFile_(data.idPhotoDataUrl, `${data.contractNo}_신분증`);
