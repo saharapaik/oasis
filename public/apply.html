@@ -68,6 +68,10 @@
       <p class="hint">호실은 신청 확인 후 OASIS가 배정합니다.</p>
       <label>플랜 선택</label>
       <select id="planOption"></select>
+      <div id="flexMonthsWrap" style="display:none;">
+        <label>개월 수 (1~6개월, 월 임대료는 동일)</label>
+        <input type="number" id="flexMonths" min="1" max="6" value="1">
+      </div>
       <div class="row2" style="margin-top:12px;">
         <div><label>희망 시작일</label><input type="date" id="startDate"></div>
         <div><label>종료일 (자동 계산)</label><input type="text" id="endDateDisplay" readonly></div>
@@ -165,8 +169,7 @@ const PLAN_OPTIONS = [
   { label: '스탠다드(법인) · 3개월 계약 (월 33,000원)', months: 3, rent: 33000 },
   { label: '프리미엄 · 2년 계약 (월 30,000원)', months: 24, rent: 30000 },
   { label: '프리미엄 · 1년 계약 (월 35,000원)', months: 12, rent: 35000 },
-  { label: '프리미엄 · 6개월 계약 (월 39,000원)', months: 6, rent: 39000 },
-  { label: '프리미엄 · 1개월 계약 (월 39,000원)', months: 1, rent: 39000 },
+  { label: '프리미엄 · 단기 1~6개월 (월 39,000원, 개월 수 직접 선택)', months: null, rent: 39000, flexRange: [1, 6] },
 ];
 PLAN_OPTIONS.forEach((p, i) => {
   const opt = document.createElement('option');
@@ -174,6 +177,16 @@ PLAN_OPTIONS.forEach((p, i) => {
   opt.textContent = p.label;
   $('planOption').appendChild(opt);
 });
+
+function updateFlexVisibility(){
+  const plan = PLAN_OPTIONS[$('planOption').value];
+  $('flexMonthsWrap').style.display = plan.flexRange ? 'block' : 'none';
+  if (plan.flexRange) {
+    $('flexMonths').min = plan.flexRange[0];
+    $('flexMonths').max = plan.flexRange[1];
+    if (!$('flexMonths').value) $('flexMonths').value = plan.flexRange[0];
+  }
+}
 
 function addMonthsMinusDay(startStr, months){
   if (!startStr) return '';
@@ -189,11 +202,17 @@ function addMonthsMinusDay(startStr, months){
 let computedEndDate = '';
 function recalcEndDate(){
   const plan = PLAN_OPTIONS[$('planOption').value];
-  computedEndDate = addMonthsMinusDay($('startDate').value, plan.months);
+  let months = plan.months;
+  if (plan.flexRange) {
+    months = Math.min(Math.max(parseInt($('flexMonths').value || plan.flexRange[0], 10), plan.flexRange[0]), plan.flexRange[1]);
+  }
+  computedEndDate = addMonthsMinusDay($('startDate').value, months);
   $('endDateDisplay').value = computedEndDate || '시작일을 먼저 선택하세요';
 }
-$('planOption').addEventListener('change', recalcEndDate);
+$('planOption').addEventListener('change', () => { updateFlexVisibility(); recalcEndDate(); });
 $('startDate').addEventListener('change', recalcEndDate);
+$('flexMonths').addEventListener('input', recalcEndDate);
+updateFlexVisibility();
 recalcEndDate();
 
 $('tenantName').addEventListener('input', syncDepositorWarn);
@@ -344,6 +363,10 @@ $('btnSubmit').addEventListener('click', async ()=>{
   $('btnSubmit').disabled = true;
   $('btnSubmit').textContent = '제출 중...';
   try {
+    const selectedPlan = PLAN_OPTIONS[$('planOption').value];
+    const planLabel = selectedPlan.flexRange
+      ? `프리미엄 · ${$('flexMonths').value}개월 계약 (월 ${selectedPlan.rent.toLocaleString('ko-KR')}원)`
+      : selectedPlan.label;
     const payload = {
       verifiedToken, phone,
       tenantName: $('tenantName').value,
@@ -351,10 +374,10 @@ $('btnSubmit').addEventListener('click', async ()=>{
       tenantAddress: $('tenantAddress').value,
       tenantEmail: email,
       bizRegNo: $('bizRegNo').value,
-      planLabel: PLAN_OPTIONS[$('planOption').value].label,
+      planLabel,
       startDate: $('startDate').value,
       endDate: computedEndDate,
-      monthlyRent: String(PLAN_OPTIONS[$('planOption').value].rent),
+      monthlyRent: String(selectedPlan.rent),
       refundBank: $('refundBank').value,
       refundAccountNo: $('refundAccountNo').value,
       depositorName: $('depositorName').value,
