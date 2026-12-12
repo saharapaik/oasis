@@ -18,6 +18,7 @@ type ApplyPayload = {
   tenantAddress?: string;
   tenantEmail?: string;
   bizRegNo?: string;
+  foreignRegNo?: string;
   bizType?: string;
   planLabel?: string;
   startDate?: string;
@@ -101,6 +102,7 @@ export async function POST(req: Request) {
       address: body.tenantAddress || "",
       email: body.tenantEmail!,
       bizRegNo: body.bizRegNo || "",
+      foreignRegNo: body.foreignRegNo || "",
       bizType: body.bizType || "개인사업자",
       planLabel: body.planLabel || "",
       roomNo: "",

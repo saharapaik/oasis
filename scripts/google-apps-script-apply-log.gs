@@ -30,6 +30,7 @@ const COLUMNS = [
   { key: "address", label: "주소" },
   { key: "email", label: "이메일" },
   { key: "bizRegNo", label: "사업자등록번호" },
+  { key: "foreignRegNo", label: "외국인등록번호" }, // 외국인인 경우만 입력 — 계약서 본문에는 인쇄하지 않고 직원 확인용으로만 보관
   { key: "bizType", label: "사업자유형" }, // "개인사업자" | "법인사업자" — 법인은 베이직 플랜 불가
   { key: "planLabel", label: "선택플랜" },
   { key: "roomNo", label: "배정호실" }, // 담당자가 배정 후 승인 시 채워짐(updateStatus)
