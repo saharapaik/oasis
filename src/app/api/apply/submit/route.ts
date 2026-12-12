@@ -34,8 +34,6 @@ type ApplyPayload = {
   agreePledge?: boolean;
 };
 
-const GENERATOR_BASE = "https://oasis-study.vercel.app/tools/oasis-contract-generator.html";
-
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as ApplyPayload;
@@ -70,27 +68,15 @@ export async function POST(req: Request) {
     const nameMatch = body.depositorName!.trim() === body.tenantName!.trim();
     const smsBypassed = process.env.SMS_BYPASS === "true";
 
-    const generatorUrl =
-      `${GENERATOR_BASE}?name=${encodeURIComponent(body.tenantName!)}` +
-      `&phone=${encodeURIComponent(body.phone!)}` +
-      `&address=${encodeURIComponent(body.tenantAddress || "")}` +
-      `&start=${encodeURIComponent(body.startDate || "")}` +
-      `&end=${encodeURIComponent(body.endDate || "")}` +
-      `&rent=${encodeURIComponent(body.monthlyRent || "")}`;
-
     const summary = [
-      smsBypassed ? `⚠️ <b>SMS 인증 우회(테스트) 모드로 접수됨 — 발신번호 승인 전 임시 상태</b>` : "",
+      smsBypassed ? `⚠️ <b>SMS 인증 우회(테스트) 모드</b>` : "",
       `<b>[비대면 계약 신청] ${contractNo}</b>`,
       `성명: ${body.tenantName} (${body.tenantBirth})`,
-      `연락처: ${body.phone} (${smsBypassed ? "SMS 인증 우회됨 — 실제 본인확인 아님" : "SMS 본인확인 완료"})`,
-      `주소: ${body.tenantAddress || "-"}`,
-      `이메일(연락용): ${body.tenantEmail} / 사업자등록번호: ${body.bizRegNo || "미보유(등록 완료 후 안내 → 그때 세금계산서 발급)"}`,
-      `선택 플랜: ${body.planLabel || "-"}`,
-      `희망 기간: ${body.startDate || "-"} ~ ${body.endDate || "-"} (호실은 담당자 배정)`,
-      `환급계좌: ${body.refundBank} ${body.refundAccountNo} (예금주 ${body.depositorName}) — 성명 일치: ${nameMatch ? "✅ 일치" : "⚠️ 불일치, 확인 필요"}`,
-      `입금 신고액: ${(body.totalPaid || 0).toLocaleString("ko-KR")}원 (본인 신고 — 실제 입금 여부는 은행 앱에서 대조 확인 필요) ⚠️ 입금확인 전까지 계약 미확정`,
-      ``,
-      `계약서 생성기(값 자동입력): ${generatorUrl}`,
+      `연락처: ${body.phone}`,
+      `플랜: ${body.planLabel || "-"}`,
+      `기간: ${body.startDate || "-"} ~ ${body.endDate || "-"}`,
+      `💰 신고 입금액: <b>${(body.totalPaid || 0).toLocaleString("ko-KR")}원</b>`,
+      `환급계좌: ${body.refundBank} ${body.refundAccountNo} (${body.depositorName}) ${nameMatch ? "✅일치" : "⚠️불일치"}`,
     ]
       .filter(Boolean)
       .join("\n");
@@ -141,6 +127,7 @@ export async function POST(req: Request) {
         refundBank: body.refundBank!,
         refundAccountNo: body.refundAccountNo!,
         depositorName: body.depositorName!,
+        totalPaid: body.totalPaid || 0,
         idPhotoUrl,
         signatureUrl,
       },
@@ -148,9 +135,7 @@ export async function POST(req: Request) {
     );
     const approveUrl = `https://oasis-study.vercel.app/api/apply/approve?token=${encodeURIComponent(approveToken)}`;
 
-    await sendTelegramMessage(
-      summary + `\n\n입금 확인 후 승인: ${approveUrl}\n(승인 즉시 계약서 PDF 생성 + 고객 이메일 자동 발송)`,
-    );
+    await sendTelegramMessage(summary + `\n\n승인: ${approveUrl}`);
     await sendTelegramPhoto(body.idPhotoDataUrl!, `[${contractNo}] 신분증 사본 — ${body.tenantName}`);
     await sendTelegramPhoto(body.signatureDataUrl!, `[${contractNo}] 서명 — ${body.tenantName}`);
 

@@ -194,6 +194,7 @@ export type ApprovePayload = {
   refundBank: string;
   refundAccountNo: string;
   depositorName: string;
+  totalPaid: number;
   idPhotoUrl: string;
   signatureUrl: string;
   exp: number;

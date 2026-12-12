@@ -24,9 +24,16 @@ function confirmPageHtml(token: string, data: ReturnType<typeof verifyApproveTok
     table { width: 100%; border-collapse: collapse; margin: 16px 0; }
     th, td { border: 1px solid #ddd; padding: 8px; font-size: 14px; text-align: left; }
     th { background: #F5F1E8; width: 110px; }
+    .paid-row td { font-size: 17px; font-weight: 800; color: #B45309; }
     input[type=text] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 16px; }
+    .check-line { display: flex; align-items: flex-start; gap: 8px; margin-top: 16px; font-size: 14px; line-height: 1.5; }
+    .check-line input { width: 18px; height: 18px; margin-top: 2px; flex: none; }
     button { width: 100%; padding: 14px; margin-top: 16px; background: #7A9D7C; color: #fff; border: none; border-radius: 8px; font-size: 15px; font-weight: 700; cursor: pointer; }
     button:disabled { background: #B9C7BA; cursor: not-allowed; }
+    .ghost { background: #fff; color: #6B6155; border: 2px solid #D8CFBF; }
+
+    #confirmBox { display: none; }
+    #confirmBox .warn-card { background: #FDF1E7; border: 1px solid #E8C9A3; border-radius: 10px; padding: 14px; font-size: 14px; color: #8A5A2B; margin-bottom: 14px; }
 
     #sendingBox { display: none; text-align: center; padding: 50px 10px; }
     #sendingBox .spinner { width: 56px; height: 56px; margin: 0 auto 24px; border: 5px solid #E6E0D4; border-top-color: #7A9D7C; border-radius: 50%; animation: spin 0.9s linear infinite; }
@@ -53,22 +60,37 @@ function confirmPageHtml(token: string, data: ReturnType<typeof verifyApproveTok
 
   <div id="formBox">
     <h2>계약 승인 — ${data.contractNo}</h2>
-    <p>아래 내용을 확인하고, 배정할 호실 번호를 입력한 뒤 승인해주세요. 승인 즉시 계약서 PDF가 생성되어 고객 이메일로 발송됩니다.</p>
     <table>
       <tr><th>성명</th><td>${data.tenantName} (${data.tenantBirth})</td></tr>
       <tr><th>연락처</th><td>${data.phone}</td></tr>
       <tr><th>이메일</th><td>${data.tenantEmail}</td></tr>
-      <tr><th>주소</th><td>${data.tenantAddress}</td></tr>
       <tr><th>플랜</th><td>${data.planLabel}</td></tr>
       <tr><th>기간</th><td>${data.startDate} ~ ${data.endDate}</td></tr>
-      <tr><th>월차임</th><td>${data.monthlyRent.toLocaleString("ko-KR")}원</td></tr>
       <tr><th>환급계좌</th><td>${data.refundBank} ${data.refundAccountNo} (${data.depositorName})</td></tr>
+      <tr class="paid-row"><th>💰 신고 입금액</th><td>${data.totalPaid.toLocaleString("ko-KR")}원</td></tr>
     </table>
-    <form id="approveForm">
+    <form id="step1Form">
       <label>배정 호실</label>
       <input type="text" id="roomNo" placeholder="예: 94" required>
-      <button type="submit" id="approveBtn">✅ 승인 — 계약서 생성 및 발송</button>
+      <label class="check-line">
+        <input type="checkbox" id="depositChecked" required>
+        <span>은행 앱에서 위 금액(<b>${data.totalPaid.toLocaleString("ko-KR")}원</b>)이 실제로 입금된 것을 확인했습니다.</span>
+      </label>
+      <button type="submit" id="nextBtn">다음 — 최종 확인</button>
     </form>
+  </div>
+
+  <div id="confirmBox">
+    <h2>최종 확인</h2>
+    <div class="warn-card">⚠️ 승인하면 계약서 PDF가 즉시 생성되어 고객 이메일로 발송됩니다. 되돌릴 수 없습니다.</div>
+    <table>
+      <tr><th>성명</th><td>${data.tenantName}</td></tr>
+      <tr><th>이메일</th><td>${data.tenantEmail}</td></tr>
+      <tr><th>배정 호실</th><td id="cfRoom"></td></tr>
+      <tr class="paid-row"><th>입금액</th><td>${data.totalPaid.toLocaleString("ko-KR")}원</td></tr>
+    </table>
+    <button id="backBtn" class="ghost">← 뒤로</button>
+    <button id="finalBtn">✅ 최종 승인 — 계약서 발송</button>
   </div>
 
   <div id="sendingBox">
@@ -94,7 +116,9 @@ function confirmPageHtml(token: string, data: ReturnType<typeof verifyApproveTok
 
   <script>
     const token = ${JSON.stringify(token)};
+    let roomNo = "";
     const formBox = document.getElementById('formBox');
+    const confirmBox = document.getElementById('confirmBox');
     const sendingBox = document.getElementById('sendingBox');
     const doneBox = document.getElementById('doneBox');
     const errorBox = document.getElementById('errorBox');
@@ -112,7 +136,7 @@ function confirmPageHtml(token: string, data: ReturnType<typeof verifyApproveTok
     let timers = [];
 
     function showSending() {
-      formBox.style.display = 'none';
+      confirmBox.style.display = 'none';
       errorBox.style.display = 'none';
       sendingBox.style.display = 'block';
       STEPS.forEach(s => {
@@ -145,11 +169,23 @@ function confirmPageHtml(token: string, data: ReturnType<typeof verifyApproveTok
       errorBox.style.display = 'block';
     }
 
-    document.getElementById('approveForm').addEventListener('submit', async (e) => {
+    document.getElementById('step1Form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const roomNo = document.getElementById('roomNo').value.trim();
-      if (!roomNo) return;
-      document.getElementById('approveBtn').disabled = true;
+      roomNo = document.getElementById('roomNo').value.trim();
+      if (!roomNo || !document.getElementById('depositChecked').checked) return;
+      document.getElementById('cfRoom').textContent = roomNo + '호';
+      formBox.style.display = 'none';
+      confirmBox.style.display = 'block';
+    });
+
+    document.getElementById('backBtn').addEventListener('click', () => {
+      confirmBox.style.display = 'none';
+      formBox.style.display = 'block';
+    });
+
+    document.getElementById('finalBtn').addEventListener('click', async () => {
+      document.getElementById('finalBtn').disabled = true;
+      document.getElementById('backBtn').disabled = true;
       showSending();
       try {
         const res = await fetch('/api/apply/approve', {
@@ -170,8 +206,9 @@ function confirmPageHtml(token: string, data: ReturnType<typeof verifyApproveTok
 
     document.getElementById('retryBtn').addEventListener('click', () => {
       errorBox.style.display = 'none';
-      formBox.style.display = 'block';
-      document.getElementById('approveBtn').disabled = false;
+      confirmBox.style.display = 'block';
+      document.getElementById('finalBtn').disabled = false;
+      document.getElementById('backBtn').disabled = false;
     });
   </script>
   </body></html>`;
@@ -250,7 +287,11 @@ export async function POST(req: Request) {
       ],
     });
 
-    await updateSheetStatus(data.contractNo, { status: "계약서 발송완료", roomNo });
+    await updateSheetStatus(data.contractNo, {
+      status: "계약서 발송완료",
+      roomNo,
+      depositConfirmed: `${data.totalPaid.toLocaleString("ko-KR")}원 확인(담당자)`,
+    });
 
     return Response.json({ ok: true, email: data.tenantEmail, contractNo: data.contractNo });
   } catch (err) {
