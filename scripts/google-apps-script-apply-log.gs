@@ -339,6 +339,17 @@ function findRowByContractNo_(sheet, contractNo) {
   return -1;
 }
 
+/** 승인 링크를 두 번 열어 중복 처리되는 걸 막기 위해, 처리 전 현재 상태를 조회한다.
+ *  (관리자 2명이 같은 알림을 받고 동시에 승인 버튼을 누르는 경우 대비) */
+function getContractStatus_(data) {
+  const sheet = getMainSheet_();
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const row = findRowByContractNo_(sheet, data.contractNo);
+  if (row === -1) return { ok: false, error: "계약번호를 찾을 수 없습니다: " + data.contractNo };
+  const statusCol = header.indexOf("상태");
+  return { ok: true, status: String(sheet.getRange(row, statusCol + 1).getValue() || "") };
+}
+
 function updateStatus_(sheet, data) {
   const headerRow = sheet.getDataRange().getValues()[0] || [];
   const row = findRowByContractNo_(sheet, data.contractNo);
@@ -925,6 +936,10 @@ function doPost(e) {
   const data = JSON.parse(e.postData.contents);
   ensureHeader_(sheet);
 
+  if (data.action === "getContractStatus") {
+    const result = getContractStatus_(data);
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
   if (data.action === "updateStatus") {
     const result = updateStatus_(sheet, data);
     return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);

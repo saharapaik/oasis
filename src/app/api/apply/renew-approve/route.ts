@@ -1,9 +1,22 @@
 import chromium from "@sparticuz/chromium";
 import puppeteer from "puppeteer-core";
-import { confirmRenewal, sendEmail, urlToDataUrl, verifyRenewApproveToken } from "@/lib/apply";
+import { confirmRenewal, getContractStatus, sendEmail, urlToDataUrl, verifyRenewApproveToken } from "@/lib/apply";
 import { renderRenewalHtml } from "@/lib/renderContractHtml";
 
 export const maxDuration = 60;
+
+const PENDING_STATUS = "재계약 요청(담당자 확인 필요)";
+
+function alreadyProcessedHtml(contractNo: string, status: string) {
+  return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>이미 처리됨 — ${contractNo}</title></head>
+  <body style="font-family:'Malgun Gothic',sans-serif;max-width:420px;margin:60px auto;padding:0 20px;text-align:center;color:#3C332A;">
+  <h2>이미 승인 처리된 재계약입니다</h2>
+  <p style="color:#6B6155;line-height:1.6;">계약번호 ${contractNo}<br>현재 상태: ${status}</p>
+  <p style="color:#6B6155;">다른 관리자가 먼저 승인했을 수 있습니다. 중복 발송을 막기 위해 다시 처리하지 않습니다.</p>
+  </body></html>`;
+}
 
 function pageHtml(token: string, data: ReturnType<typeof verifyRenewApproveToken>) {
   if (!data) {
@@ -197,6 +210,15 @@ function pageHtml(token: string, data: ReturnType<typeof verifyRenewApproveToken
 export async function GET(req: Request) {
   const token = new URL(req.url).searchParams.get("token") || "";
   const data = verifyRenewApproveToken(token);
+  if (data) {
+    const status = await getContractStatus(data.contractNo).catch(() => null);
+    if (status !== null && status !== PENDING_STATUS) {
+      return new Response(alreadyProcessedHtml(data.contractNo, status), {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
+    }
+  }
   return new Response(pageHtml(token, data), {
     status: data ? 200 : 403,
     headers: { "Content-Type": "text/html; charset=utf-8" },
@@ -214,6 +236,13 @@ export async function POST(req: Request) {
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(finalEndDate)) {
     return Response.json({ ok: false, error: "날짜 형식이 올바르지 않습니다 (예: 2027-06-30)." }, { status: 400 });
+  }
+  const currentStatus = await getContractStatus(data.contractNo).catch(() => null);
+  if (currentStatus !== null && currentStatus !== PENDING_STATUS) {
+    return Response.json(
+      { ok: false, error: `이미 승인 처리된 재계약입니다 (현재 상태: ${currentStatus}).` },
+      { status: 409 },
+    );
   }
 
   try {

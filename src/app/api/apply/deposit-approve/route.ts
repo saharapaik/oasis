@@ -1,4 +1,17 @@
-import { returnDeposit, sendEmail, verifyDepositApproveToken } from "@/lib/apply";
+import { getContractStatus, returnDeposit, sendEmail, verifyDepositApproveToken } from "@/lib/apply";
+
+const PENDING_STATUS = "사업자등록 이전증빙 확인완료";
+
+function alreadyProcessedHtml(contractNo: string, status: string) {
+  return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>이미 처리됨 — ${contractNo}</title></head>
+  <body style="font-family:'Malgun Gothic',sans-serif;max-width:420px;margin:60px auto;padding:0 20px;text-align:center;color:#3C332A;">
+  <h2>이미 반환 처리된 계약입니다</h2>
+  <p style="color:#6B6155;line-height:1.6;">계약번호 ${contractNo}<br>현재 상태: ${status}</p>
+  <p style="color:#6B6155;">다른 관리자가 먼저 처리했을 수 있습니다. 중복 발송을 막기 위해 다시 처리하지 않습니다.</p>
+  </body></html>`;
+}
 
 function pageHtml(token: string, data: ReturnType<typeof verifyDepositApproveToken>) {
   if (!data) {
@@ -91,6 +104,15 @@ function pageHtml(token: string, data: ReturnType<typeof verifyDepositApproveTok
 export async function GET(req: Request) {
   const token = new URL(req.url).searchParams.get("token") || "";
   const data = verifyDepositApproveToken(token);
+  if (data) {
+    const status = await getContractStatus(data.contractNo).catch(() => null);
+    if (status !== null && status !== PENDING_STATUS) {
+      return new Response(alreadyProcessedHtml(data.contractNo, status), {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
+    }
+  }
   return new Response(pageHtml(token, data), {
     status: data ? 200 : 403,
     headers: { "Content-Type": "text/html; charset=utf-8" },
@@ -104,6 +126,13 @@ export async function POST(req: Request) {
 
   if (!data) {
     return Response.json({ ok: false, error: "링크가 만료되었거나 유효하지 않습니다." }, { status: 403 });
+  }
+  const currentStatus = await getContractStatus(data.contractNo).catch(() => null);
+  if (currentStatus !== null && currentStatus !== PENDING_STATUS) {
+    return Response.json(
+      { ok: false, error: `이미 반환 처리된 계약입니다 (현재 상태: ${currentStatus}).` },
+      { status: 409 },
+    );
   }
 
   try {

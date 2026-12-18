@@ -1,6 +1,7 @@
 import chromium from "@sparticuz/chromium";
 import puppeteer from "puppeteer-core";
 import {
+  getContractStatus,
   sendEmail,
   updateSheetStatus,
   urlToDataUrl,
@@ -12,6 +13,21 @@ import { SITE_URL } from "@/lib/site";
 export const maxDuration = 60;
 
 const OFFICE_DEPOSIT = 50000;
+
+// 승인 전 상태만 여기서 처리를 허용한다 — 관리자 2명이 같은 알림을 받고 동시에 승인을 눌러도
+// 두 번째 요청은 "이미 승인됨"으로 막힌다.
+const PENDING_STATUSES = ["신청접수(담당자 확인 대기)", "⚠️SMS우회 신청접수(담당자 확인 대기)"];
+
+function alreadyProcessedHtml(contractNo: string, status: string) {
+  return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>이미 처리됨 — ${contractNo}</title></head>
+  <body style="font-family:'Malgun Gothic',sans-serif;max-width:420px;margin:60px auto;padding:0 20px;text-align:center;color:#3C332A;">
+  <h2>이미 승인 처리된 계약입니다</h2>
+  <p style="color:#6B6155;line-height:1.6;">계약번호 ${contractNo}<br>현재 상태: ${status}</p>
+  <p style="color:#6B6155;">다른 관리자가 먼저 승인했을 수 있습니다. 중복 발송을 막기 위해 다시 처리하지 않습니다.</p>
+  </body></html>`;
+}
 
 function confirmPageHtml(token: string, data: ReturnType<typeof verifyApproveToken>) {
   if (!data) {
@@ -234,6 +250,15 @@ function confirmPageHtml(token: string, data: ReturnType<typeof verifyApproveTok
 export async function GET(req: Request) {
   const token = new URL(req.url).searchParams.get("token") || "";
   const data = verifyApproveToken(token);
+  if (data) {
+    const status = await getContractStatus(data.contractNo).catch(() => null);
+    if (status !== null && !PENDING_STATUSES.includes(status)) {
+      return new Response(alreadyProcessedHtml(data.contractNo, status), {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
+    }
+  }
   return new Response(confirmPageHtml(token, data), {
     status: data ? 200 : 403,
     headers: { "Content-Type": "text/html; charset=utf-8" },
@@ -251,6 +276,13 @@ export async function POST(req: Request) {
   }
   if (!roomNo) {
     return Response.json({ ok: false, error: "호실 번호를 입력해주세요." }, { status: 400 });
+  }
+  const currentStatus = await getContractStatus(data.contractNo).catch(() => null);
+  if (currentStatus !== null && !PENDING_STATUSES.includes(currentStatus)) {
+    return Response.json(
+      { ok: false, error: `이미 승인 처리된 계약입니다 (현재 상태: ${currentStatus}). 중복 발송을 막기 위해 다시 처리하지 않습니다.` },
+      { status: 409 },
+    );
   }
 
   try {

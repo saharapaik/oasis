@@ -383,6 +383,21 @@ export function verifyApproveToken(token: string): ApprovePayload | null {
   }
 }
 
+/** 승인류 링크(계약승인/재계약승인/보증금반환)를 두 번 눌러 중복 처리되는 걸 막기 위한 현재 상태 조회.
+ *  계약번호를 못 찾으면 null. */
+export async function getContractStatus(contractNo: string): Promise<string | null> {
+  const url = must("GAS_WEBHOOK_URL");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "getContractStatus", contractNo }),
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`계약 상태 조회 실패: ${await res.text().catch(() => "")}`);
+  const json = (await res.json()) as { ok: boolean; status?: string };
+  return json.ok ? json.status ?? "" : null;
+}
+
 /** 구글시트에서 계약번호로 행을 찾아 상태/배정호실/입금확인 등을 갱신한다. */
 export async function updateSheetStatus(
   contractNo: string,
