@@ -233,12 +233,14 @@ async function refreshKakaoAccessToken(
   return { accessToken: json.access_token, newRefreshToken: json.refresh_token };
 }
 
-/** access token 하나로 "나와의 채팅"에 바로 보낸다 — 로그인 콜백에서 연결 확인용 메시지를 보낼 때도 쓴다. */
-export async function sendKakaoMemo(accessToken: string, text: string): Promise<void> {
+/** access token 하나로 "나와의 채팅"에 바로 보낸다 — 로그인 콜백에서 연결 확인용 메시지를 보낼 때도 쓴다.
+ *  탭하면 이동할 링크(link)를 지정할 수 있다 — 안 주면 사이트 홈으로 간다. */
+export async function sendKakaoMemo(accessToken: string, text: string, link?: string): Promise<void> {
+  const url = link || SITE_URL;
   const templateObject = {
     object_type: "text",
     text,
-    link: { web_url: SITE_URL, mobile_web_url: SITE_URL },
+    link: { web_url: url, mobile_web_url: url },
   };
   const res = await fetch("https://kapi.kakao.com/v2/api/talk/memo/default/send", {
     method: "POST",
@@ -248,11 +250,28 @@ export async function sendKakaoMemo(accessToken: string, text: string): Promise<
   if (!res.ok) throw new Error(await res.text().catch(() => ""));
 }
 
+/** 카카오 "나에게 보내기" text 타입은 최대 200자라서, 텔레그램용으로 쓴 긴 HTML 요약(승인 링크 포함)을
+ *  그대로 보내면 잘리거나 거부당한다. 본문에서 링크는 분리해 탭 액션으로 넘기고(길이에 안 들어가는 대신
+ *  메시지를 탭하면 그 링크로 바로 이동), 나머지 텍스트는 HTML 태그를 지우고 길이를 맞춘다. */
+function shapeForKakao(text: string): { text: string; link: string } {
+  const urlMatch = text.match(/https?:\/\/\S+/);
+  const link = urlMatch ? urlMatch[0] : SITE_URL;
+  const plain = text
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/<\/?[^>]+>/g, "")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+  const MAX = 180; // 200자 제한에 여유를 둔다
+  const shortened = plain.length > MAX ? plain.slice(0, MAX - 1) + "…" : plain;
+  return { text: `${shortened}\n\n(눌러서 바로 확인)`, link };
+}
+
 /** 등록된(로그인 동의를 마친) 관리자 전원의 카카오톡 "나와의 채팅"으로 같은 메시지를 보낸다.
  *  등록된 관리자가 없으면 조용히 아무 일도 하지 않는다 — 카카오 설정이 아직 안 끝났어도 기존 흐름에 영향 없게. */
 export async function sendKakaoMessage(text: string): Promise<void> {
   const tokens = await kakaoTokens();
   if (tokens.length === 0) return;
+  const { text: kakaoText, link } = shapeForKakao(text);
   const results = await Promise.allSettled(
     tokens.map(async ({ label, refreshToken }) => {
       const { accessToken, newRefreshToken } = await refreshKakaoAccessToken(refreshToken);
@@ -260,7 +279,7 @@ export async function sendKakaoMessage(text: string): Promise<void> {
         await saveKakaoToken(label, newRefreshToken).catch(() => {});
       }
       try {
-        await sendKakaoMemo(accessToken, text);
+        await sendKakaoMemo(accessToken, kakaoText, link);
       } catch (err) {
         throw new Error(`label=${label}: ${err}`);
       }
