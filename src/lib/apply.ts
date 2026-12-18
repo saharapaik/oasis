@@ -380,34 +380,35 @@ export async function updateSheetStatus(
   if (!res.ok) throw new Error(`구글시트 상태 갱신 실패: ${await res.text().catch(() => "")}`);
 }
 
-/** ADMIN_EMAIL 환경변수(쉼표로 여러 명 가능, 비워도 됨)에 적힌 주소를 모든 발송 메일의 bcc 로 자동으로 끼워 넣는다.
- *  "계약서가 실제로 고객에게 발송됐는지 확인이 안 된다" 문제를 풀기 위한 것 — 관리자도 받은편지함에서 같은 메일을 바로 확인할 수 있다. */
-function adminBcc(): string[] {
+/** ADMIN_EMAIL 환경변수(쉼표로 여러 명 가능, 비워도 됨)에 적힌 주소를 모든 발송 메일의 참조(cc)로 자동으로 끼워 넣는다.
+ *  bcc(숨은 참조)가 아니라 cc 로 넣는 이유: 계약자도 관리자가 같이 받는다는 걸 투명하게 알 수 있고,
+ *  관리자가 "회신"이 아니라 "전체 회신"만 눌러도 계약자에게 바로 답장이 가게 하기 위함(사용자 요청, 2026-12-18). */
+function adminCc(): string[] {
   return (process.env.ADMIN_EMAIL || "")
     .split(",")
     .map((e) => e.trim())
     .filter(Boolean);
 }
 
-/** Resend 로 이메일(첨부파일 포함) 발송. ADMIN_EMAIL 이 설정되어 있으면 항상 bcc 로 함께 받는다. */
+/** Resend 로 이메일(첨부파일 포함) 발송. ADMIN_EMAIL 이 설정되어 있으면 항상 cc 로 함께 받는다. */
 export async function sendEmail(params: {
   to: string;
   subject: string;
   html: string;
   attachments?: { filename: string; content: Buffer }[];
-  bcc?: string | string[];
+  cc?: string | string[];
 }): Promise<void> {
   const apiKey = must("RESEND_API_KEY");
   const from = must("EMAIL_FROM");
-  const extraBcc = params.bcc ? (Array.isArray(params.bcc) ? params.bcc : [params.bcc]) : [];
-  const bcc = Array.from(new Set([...adminBcc(), ...extraBcc]));
+  const extraCc = params.cc ? (Array.isArray(params.cc) ? params.cc : [params.cc]) : [];
+  const cc = Array.from(new Set([...adminCc(), ...extraCc]));
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from,
       to: [params.to],
-      ...(bcc.length > 0 ? { bcc } : {}),
+      ...(cc.length > 0 ? { cc } : {}),
       subject: params.subject,
       html: params.html,
       attachments: (params.attachments || []).map((a) => ({
