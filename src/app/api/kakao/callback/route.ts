@@ -43,6 +43,7 @@ export async function GET(req: Request) {
     const clientId = process.env.KAKAO_REST_API_KEY;
     if (!clientId) throw new Error("서버에 KAKAO_REST_API_KEY 환경변수가 설정되지 않았습니다.");
 
+    const clientSecret = process.env.KAKAO_CLIENT_SECRET;
     const tokenRes = await fetch("https://kauth.kakao.com/oauth/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -51,6 +52,7 @@ export async function GET(req: Request) {
         client_id: clientId,
         redirect_uri: `${SITE_URL}/api/kakao/callback`,
         code,
+        ...(clientSecret ? { client_secret: clientSecret } : {}),
       }),
     });
     if (!tokenRes.ok) throw new Error(await tokenRes.text().catch(() => "토큰 교환 실패"));

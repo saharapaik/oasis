@@ -217,10 +217,16 @@ async function refreshKakaoAccessToken(
   refreshToken: string,
 ): Promise<{ accessToken: string; newRefreshToken?: string }> {
   const clientId = must("KAKAO_REST_API_KEY");
+  const clientSecret = process.env.KAKAO_CLIENT_SECRET;
   const res = await fetch("https://kauth.kakao.com/oauth/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "refresh_token", client_id: clientId, refresh_token: refreshToken }),
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      client_id: clientId,
+      refresh_token: refreshToken,
+      ...(clientSecret ? { client_secret: clientSecret } : {}),
+    }),
   });
   if (!res.ok) throw new Error(`카카오 토큰 갱신 실패: ${await res.text().catch(() => "")}`);
   const json = (await res.json()) as { access_token: string; refresh_token?: string };
