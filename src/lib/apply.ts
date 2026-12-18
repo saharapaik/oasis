@@ -284,12 +284,11 @@ async function shapeForKakao(text: string): Promise<{ text: string; link: string
   return { text: `${shortened}\n\n${shortUrl}`, link: shortUrl };
 }
 
-/** 등록된(로그인 동의를 마친) 관리자 전원의 카카오톡 "나와의 채팅"으로 같은 메시지를 보낸다.
- *  등록된 관리자가 없으면 조용히 아무 일도 하지 않는다 — 카카오 설정이 아직 안 끝났어도 기존 흐름에 영향 없게. */
-export async function sendKakaoMessage(text: string): Promise<void> {
+/** 등록된(로그인 동의를 마친) 관리자 전원에게 각자의 토큰을 갱신해가며 같은 동작을 수행한다.
+ *  등록된 관리자가 없으면 조용히 아무 일도 하지 않고, 일부 관리자만 실패해도 나머지는 계속 보낸다. */
+async function broadcastToKakaoAdmins(send: (accessToken: string) => Promise<void>): Promise<void> {
   const tokens = await kakaoTokens();
   if (tokens.length === 0) return;
-  const { text: kakaoText, link } = await shapeForKakao(text);
   const results = await Promise.allSettled(
     tokens.map(async ({ label, refreshToken }) => {
       const { accessToken, newRefreshToken } = await refreshKakaoAccessToken(refreshToken);
@@ -297,7 +296,7 @@ export async function sendKakaoMessage(text: string): Promise<void> {
         await saveKakaoToken(label, newRefreshToken).catch(() => {});
       }
       try {
-        await sendKakaoMemo(accessToken, kakaoText, link);
+        await send(accessToken);
       } catch (err) {
         throw new Error(`label=${label}: ${err}`);
       }
@@ -307,6 +306,45 @@ export async function sendKakaoMessage(text: string): Promise<void> {
   if (failed.length > 0) {
     console.error(`카카오 알림 일부 실패: ${failed.map((f) => f.reason).join(" / ")}`);
   }
+}
+
+/** 등록된 관리자 전원의 카카오톡 "나와의 채팅"으로 같은 텍스트 메시지를 보낸다. */
+export async function sendKakaoMessage(text: string): Promise<void> {
+  const { text: kakaoText, link } = await shapeForKakao(text);
+  await broadcastToKakaoAdmins((accessToken) => sendKakaoMemo(accessToken, kakaoText, link));
+}
+
+/** 구글드라이브 "보기" 링크(saveImageFile_ 의 file.getUrl() 결과, /file/d/<id>/view 형태)를
+ *  카카오 피드 카드에서 바로 렌더링되는 썸네일 URL로 바꾼다. */
+function driveThumbnailUrl(driveViewUrl: string): string {
+  const m = /\/file\/d\/([^/]+)/.exec(driveViewUrl);
+  if (!m) return driveViewUrl;
+  return `https://drive.google.com/thumbnail?id=${m[1]}&sz=w1000`;
+}
+
+/** 등록된 관리자 전원의 카카오톡 "나와의 채팅"으로 사진(신분증 사본, 서명 등)을 보낸다.
+ *  driveViewUrl 은 구글드라이브 공유 "보기" 링크 — 원본은 탭하면 그 링크로 이동한다. */
+export async function sendKakaoImage(driveViewUrl: string, caption: string): Promise<void> {
+  const imageUrl = driveThumbnailUrl(driveViewUrl);
+  const templateObject = {
+    object_type: "feed",
+    content: {
+      title: caption,
+      description: "탭하면 원본 보기",
+      image_url: imageUrl,
+      image_width: 800,
+      image_height: 800,
+      link: { web_url: driveViewUrl, mobile_web_url: driveViewUrl },
+    },
+  };
+  await broadcastToKakaoAdmins(async (accessToken) => {
+    const res = await fetch("https://kapi.kakao.com/v2/api/talk/memo/default/send", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ template_object: JSON.stringify(templateObject) }),
+    });
+    if (!res.ok) throw new Error(await res.text().catch(() => ""));
+  });
 }
 
 /** 관리자 알림의 단일 진입점 — 텔레그램(필수, 실패 시 예외)과 카카오(있으면 보너스, 실패해도 무시)를 함께 보낸다.
