@@ -292,13 +292,19 @@ export async function POST(req: Request) {
 
     await browser.close();
 
+    const refundRequestUrl = `${SITE_URL}/refund-request.html?contractNo=${encodeURIComponent(data.contractNo)}`;
+    const taxInvoiceUrl = `${SITE_URL}/tax-invoice.html?contractNo=${encodeURIComponent(data.contractNo)}`;
+
     await sendEmail({
       to: data.tenantEmail,
       subject: `[OASIS] 비상주오피스 계약서 (${data.contractNo})`,
       html: `<p>${data.tenantName}님, OASIS 비상주오피스 계약이 승인되었습니다.</p>
         <p>첨부된 계약서와 전대동의서를 확인해주세요. 이용보증금은 계약 종료 후 퇴실 처리가 완료되면 등록하신 환급계좌로 반환됩니다.</p>
         <p>📌 사업자등록증이 나오면 아래 링크에서 세금계산서를 신청해주세요 (이 메일을 보관해두시면 편합니다).<br>
-        <a href="${SITE_URL}/tax-invoice.html?contractNo=${encodeURIComponent(data.contractNo)}">${SITE_URL}/tax-invoice.html?contractNo=${encodeURIComponent(data.contractNo)}</a></p>
+        <a href="${taxInvoiceUrl}">${taxInvoiceUrl}</a></p>
+        <p>⚠️ 혹시 사업자등록이 반려되었다면, 아래 링크에서 이용보증금을 포함한 전액환불을 신청해주세요.<br>
+        <a href="${refundRequestUrl}">${refundRequestUrl}</a></p>
+        <p>📅 계약 종료일이 다가오면(10일 전, 3일 전) 재계약 또는 퇴실 절차 안내 메일을 별도로 다시 보내드립니다 — 지금 따로 신청하실 건 없습니다.</p>
         <p>문의: 카카오톡 채널 또는 010-2356-8836</p>`,
       attachments: [
         { filename: `OASIS_계약서_${data.contractNo}.pdf`, content: Buffer.from(mainPdf) },
