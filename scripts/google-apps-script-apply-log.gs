@@ -441,6 +441,7 @@ function findEndingSoon_(sheet) {
       contractNo: row[idx.contractNo],
       name: row[idx.name],
       email: row[idx.email],
+      phone: String(row[idx.phone] || ""),
       endDate: Utilities.formatDate(endDate, tz, "yyyy-MM-dd"), // Date 객체일 수 있어 항상 깨끗한 문자열로 변환
       monthlyRent: Number(row[idx.rent]) || 0,
       roomNo: String(row[idx.roomNo] || ""),

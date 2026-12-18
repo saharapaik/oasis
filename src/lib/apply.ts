@@ -93,8 +93,14 @@ export function verifyLinkToken(token: string, purpose: string): boolean {
   }
 }
 
-/** 네이버클라우드 SENS 로 문자 발송. 발신번호는 NCP 콘솔에 사전등록된 번호여야 한다. */
-export async function sendSms(to: string, content: string): Promise<void> {
+/** 네이버클라우드 SENS 로 문자 발송. 발신번호는 NCP 콘솔에 사전등록된 번호여야 한다.
+ *  SMS(단문)는 90바이트 남짓이면 잘릴 수 있으므로, 링크가 들어가는 긴 안내문은
+ *  opts.type: "LMS" 로 보낸다(최대 2000바이트, subject 를 함께 넣을 수 있다). */
+export async function sendSms(
+  to: string,
+  content: string,
+  opts?: { type?: "SMS" | "LMS"; subject?: string },
+): Promise<void> {
   const accessKey = must("NCP_ACCESS_KEY");
   const secretKey = must("NCP_SECRET_KEY");
   const serviceId = must("NCP_SMS_SERVICE_ID");
@@ -106,6 +112,7 @@ export async function sendSms(to: string, content: string): Promise<void> {
   const message = `${method} ${url}\n${timestamp}\n${accessKey}`;
   const signature = crypto.createHmac("sha256", secretKey).update(message).digest("base64");
 
+  const type = opts?.type || "SMS";
   const res = await fetch(`https://sens.apigw.ntruss.com${url}`, {
     method: "POST",
     headers: {
@@ -115,9 +122,10 @@ export async function sendSms(to: string, content: string): Promise<void> {
       "x-ncp-apigw-signature-v2": signature,
     },
     body: JSON.stringify({
-      type: "SMS",
+      type,
       from,
       content,
+      ...(type === "LMS" && opts?.subject ? { subject: opts.subject } : {}),
       messages: [{ to: to.replace(/-/g, "") }],
     }),
   });
@@ -571,6 +579,7 @@ export type EndingSoonContract = {
   contractNo: string;
   name: string;
   email: string;
+  phone: string;
   endDate: string;
   monthlyRent: number;
   roomNo: string;

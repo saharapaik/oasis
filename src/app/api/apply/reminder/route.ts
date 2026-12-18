@@ -2,6 +2,7 @@ import {
   findEndingSoonContracts,
   markReminderSent,
   sendEmail,
+  sendSms,
   notifyAdmins,
   signRenewalToken,
 } from "@/lib/apply";
@@ -53,10 +54,30 @@ export async function GET(req: Request) {
           <p>문의: 카카오톡 채널 또는 010-2356-8836</p>`,
       });
 
+      // 이메일을 잘 안 보는 임차인이 많아 문자도 같이 보낸다. 번호가 없거나 SENS 발송이
+      // 실패해도 이메일은 이미 나갔으니 여기서는 조용히 넘어가고 관리자 알림에만 표시한다.
+      let smsOk = true;
+      if (c.phone) {
+        try {
+          await sendSms(
+            c.phone,
+            `[OASIS] ${c.name}님, 계약(${c.contractNo}) 종료일(${c.endDate})이 ${c.which} 다가옵니다. ` +
+              `재계약/종료 선택: ${link}\n문의 010-2356-8836`,
+            { type: "LMS", subject: `OASIS 계약 종료 ${c.which} 안내` },
+          );
+        } catch (err) {
+          smsOk = false;
+          console.error(`SMS 발송 실패 (${c.contractNo}):`, err);
+        }
+      } else {
+        smsOk = false;
+      }
+
       await markReminderSent(c.contractNo, c.which);
 
       await notifyAdmins(
-        `<b>[계약만료 ${c.which} 알림 발송]</b>\n계약번호: ${c.contractNo}\n성명: ${c.name}\n이메일: ${c.email}\n종료일: ${c.endDate}`,
+        `<b>[계약만료 ${c.which} 알림 발송]</b>\n계약번호: ${c.contractNo}\n성명: ${c.name}\n이메일: ${c.email}\n` +
+          `문자: ${smsOk ? "발송완료" : "실패/번호없음"}\n종료일: ${c.endDate}`,
       );
 
       sent.push(c.contractNo);
