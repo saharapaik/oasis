@@ -348,8 +348,8 @@ function getContractStatus_(data) {
   const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   const row = findRowByContractNo_(sheet, data.contractNo);
   if (row === -1) return { ok: false, error: "계약번호를 찾을 수 없습니다: " + data.contractNo };
-  const statusCol = header.indexOf("상태");
-  return { ok: true, status: String(sheet.getRange(row, statusCol + 1).getValue() || "") };
+  const get_ = (label) => String(sheet.getRange(row, header.indexOf(label) + 1).getValue() || "");
+  return { ok: true, status: get_("상태"), idPhotoUrl: get_("신분증사본"), signatureUrl: get_("서명") };
 }
 
 /** 승인 전 서류(신분증·서명 등)가 미비할 때 반려 대신 쓴다 — 상태를 "서류보완요청"으로 바꾸고
