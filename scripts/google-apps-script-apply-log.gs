@@ -22,6 +22,7 @@
 const DRIVE_FOLDER_NAME = "OASIS 비대면신청 첨부파일";
 const COUPON_SHEET_NAME = "쿠폰";
 const KAKAO_TOKEN_SHEET_NAME = "카카오토큰";
+const SHORT_LINK_SHEET_NAME = "단축링크";
 
 /** 신청대장(메인) 시트를 항상 같은 탭으로 가리킨다. "쿠폰" 탭을 추가한 뒤로는
  *  getActiveSheet() 를 쓰면(마지막으로 보던 탭이 "쿠폰"이면) 신청 데이터가
@@ -139,6 +140,38 @@ function listKakaoTokens_() {
     if (label && refreshToken) tokens.push({ label, refreshToken });
   }
   return { ok: true, tokens };
+}
+
+/** 승인 링크처럼 아주 긴 서명 토큰 URL을 짧은 id 로 바꿔 저장해둔다 — 카카오 "나에게 보내기" 메시지는
+ *  200자 제한이라 긴 URL을 그대로 넣으면 잘리거나, 버튼/링크가 아예 렌더링되지 않는 문제가 있어서
+ *  (실측, 2026-12-18) 텍스트에 직접 넣을 수 있는 짧은 URL이 필요하다. */
+function getShortLinkSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHORT_LINK_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHORT_LINK_SHEET_NAME);
+    sheet.appendRow(["id", "원본URL", "생성일시"]);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function createShortLink_(data) {
+  const sheet = getShortLinkSheet_();
+  const id = Utilities.getUuid().replace(/-/g, "").slice(0, 10);
+  sheet.appendRow([id, data.url, formatKstDateTime_(new Date())]);
+  return { ok: true, id };
+}
+
+function resolveShortLink_(data) {
+  const sheet = getShortLinkSheet_();
+  const values = sheet.getDataRange().getValues();
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][0] || "").trim() === String(data.id || "").trim()) {
+      return { ok: true, url: values[i][1] };
+    }
+  }
+  return { ok: false, error: "단축링크를 찾을 수 없습니다: " + data.id };
 }
 
 const COLUMNS = [
@@ -942,6 +975,14 @@ function doPost(e) {
   }
   if (data.action === "kakaoGetTokens") {
     const result = listKakaoTokens_();
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (data.action === "createShortLink") {
+    const result = createShortLink_(data);
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (data.action === "resolveShortLink") {
+    const result = resolveShortLink_(data);
     return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
   }
 

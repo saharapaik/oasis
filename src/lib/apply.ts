@@ -250,20 +250,38 @@ export async function sendKakaoMemo(accessToken: string, text: string, link?: st
   if (!res.ok) throw new Error(await res.text().catch(() => ""));
 }
 
+/** 아주 긴 서명 토큰 URL(승인 링크 등)을 GAS 시트(단축링크 탭)에 등록하고 짧은 주소를 돌려준다.
+ *  카카오 "나에게 보내기"는 link/button_title 을 넣어도 실제 기기에서 버튼이 안 뜨는 것을 실측 확인했다
+ *  (2026-12-18) — 그래서 짧은 URL을 메시지 본문에 "그냥 텍스트로" 넣어 카톡이 자동으로 링크화하게 한다. */
+export async function shortenUrl(url: string): Promise<string> {
+  const gasUrl = must("GAS_WEBHOOK_URL");
+  const res = await fetch(gasUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "createShortLink", url }),
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`단축링크 생성 실패: ${await res.text().catch(() => "")}`);
+  const json = (await res.json()) as { ok: boolean; id?: string };
+  if (!json.ok || !json.id) throw new Error("단축링크 생성 실패: 응답에 id 가 없습니다.");
+  return `${SITE_URL}/s/${json.id}`;
+}
+
 /** 카카오 "나에게 보내기" text 타입은 최대 200자라서, 텔레그램용으로 쓴 긴 HTML 요약(승인 링크 포함)을
- *  그대로 보내면 잘리거나 거부당한다. 본문에서 링크는 분리해 탭 액션으로 넘기고(길이에 안 들어가는 대신
- *  메시지를 탭하면 그 링크로 바로 이동), 나머지 텍스트는 HTML 태그를 지우고 길이를 맞춘다. */
-function shapeForKakao(text: string): { text: string; link: string } {
+ *  그대로 보내면 잘리거나 거부당한다. 본문의 긴 URL은 짧은 링크로 바꿔 텍스트 안에 그대로 남기고(카톡이
+ *  자동으로 파랗게 링크화한다), 나머지 텍스트는 HTML 태그를 지우고 길이를 맞춘다. */
+async function shapeForKakao(text: string): Promise<{ text: string; link: string }> {
   const urlMatch = text.match(/https?:\/\/\S+/);
-  const link = urlMatch ? urlMatch[0] : SITE_URL;
+  const longUrl = urlMatch ? urlMatch[0] : null;
+  const shortUrl = longUrl ? await shortenUrl(longUrl).catch(() => longUrl) : SITE_URL;
   const plain = text
     .replace(/https?:\/\/\S+/g, "")
     .replace(/<\/?[^>]+>/g, "")
     .replace(/\n{2,}/g, "\n")
     .trim();
-  const MAX = 180; // 200자 제한에 여유를 둔다
+  const MAX = 140; // 짧은 URL(약 40자) + 줄바꿈 들어갈 여유를 둔다
   const shortened = plain.length > MAX ? plain.slice(0, MAX - 1) + "…" : plain;
-  return { text: `${shortened}\n\n(눌러서 바로 확인)`, link };
+  return { text: `${shortened}\n\n${shortUrl}`, link: shortUrl };
 }
 
 /** 등록된(로그인 동의를 마친) 관리자 전원의 카카오톡 "나와의 채팅"으로 같은 메시지를 보낸다.
@@ -271,7 +289,7 @@ function shapeForKakao(text: string): { text: string; link: string } {
 export async function sendKakaoMessage(text: string): Promise<void> {
   const tokens = await kakaoTokens();
   if (tokens.length === 0) return;
-  const { text: kakaoText, link } = shapeForKakao(text);
+  const { text: kakaoText, link } = await shapeForKakao(text);
   const results = await Promise.allSettled(
     tokens.map(async ({ label, refreshToken }) => {
       const { accessToken, newRefreshToken } = await refreshKakaoAccessToken(refreshToken);
