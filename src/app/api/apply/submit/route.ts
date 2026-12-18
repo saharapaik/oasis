@@ -3,7 +3,7 @@ import {
   makeContractNo,
   postToSheet,
   notifyAdmins,
-  sendKakaoImage,
+  sendKakaoImages,
   sendTelegramPhoto,
   signApproveToken,
   useCoupon,
@@ -170,8 +170,11 @@ export async function POST(req: Request) {
     await notifyAdmins(summary + `\n\n승인: ${approveUrl}`);
     await sendTelegramPhoto(body.idPhotoDataUrl!, `[${contractNo}] 신분증 사본 — ${body.tenantName}`);
     await sendTelegramPhoto(body.signatureDataUrl!, `[${contractNo}] 서명 — ${body.tenantName}`);
-    if (idPhotoUrl) await sendKakaoImage(idPhotoUrl, `[${contractNo}] 신분증 사본 — ${body.tenantName}`);
-    if (signatureUrl) await sendKakaoImage(signatureUrl, `[${contractNo}] 서명 — ${body.tenantName}`);
+    const kakaoImages = [
+      idPhotoUrl ? { driveViewUrl: idPhotoUrl, caption: `[${contractNo}] 신분증 사본 — ${body.tenantName}` } : null,
+      signatureUrl ? { driveViewUrl: signatureUrl, caption: `[${contractNo}] 서명 — ${body.tenantName}` } : null,
+    ].filter((v): v is { driveViewUrl: string; caption: string } => v !== null);
+    if (kakaoImages.length > 0) await sendKakaoImages(kakaoImages);
 
     return NextResponse.json({ ok: true, contractNo });
   } catch (err) {

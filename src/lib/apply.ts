@@ -314,37 +314,61 @@ export async function sendKakaoMessage(text: string): Promise<void> {
   await broadcastToKakaoAdmins((accessToken) => sendKakaoMemo(accessToken, kakaoText, link));
 }
 
-/** 구글드라이브 "보기" 링크(saveImageFile_ 의 file.getUrl() 결과, /file/d/<id>/view 형태)를
- *  카카오 피드 카드에서 바로 렌더링되는 썸네일 URL로 바꾼다. */
-function driveThumbnailUrl(driveViewUrl: string): string {
+/** 구글드라이브 "보기" 링크(saveImageFile_ 의 file.getUrl() 결과, /file/d/<id>/view 형태)에서 파일 id만 뽑는다. */
+function driveFileId_(driveViewUrl: string): string | null {
   const m = /\/file\/d\/([^/]+)/.exec(driveViewUrl);
-  if (!m) return driveViewUrl;
-  return `https://drive.google.com/thumbnail?id=${m[1]}&sz=w1000`;
+  return m ? m[1] : null;
 }
 
-/** 등록된 관리자 전원의 카카오톡 "나와의 채팅"으로 사진(신분증 사본, 서명 등)을 보낸다.
- *  driveViewUrl 은 구글드라이브 공유 "보기" 링크 — 원본은 탭하면 그 링크로 이동한다. */
-export async function sendKakaoImage(driveViewUrl: string, caption: string): Promise<void> {
-  const imageUrl = driveThumbnailUrl(driveViewUrl);
-  const templateObject = {
-    object_type: "feed",
-    content: {
-      title: caption,
-      description: "탭하면 원본 보기",
-      image_url: imageUrl,
-      image_width: 800,
-      image_height: 800,
-      link: { web_url: driveViewUrl, mobile_web_url: driveViewUrl },
-    },
-  };
+/** 카카오 피드 카드에서 바로 렌더링되는 썸네일 URL. */
+function driveThumbnailUrl(driveViewUrl: string): string {
+  const id = driveFileId_(driveViewUrl);
+  return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w1000` : driveViewUrl;
+}
+
+/** 탭했을 때 열릴 "원본" 링크. /file/d/<id>/view 형태의 드라이브 뷰어 페이지는 카카오톡 인앱 브라우저에서
+ *  구글 로그인/앱 선택 화면에 막혀 열리지 않는 경우가 많다 — 뷰어 페이지 대신 이미지 바이트를 그대로
+ *  내려주는 uc?export=view 엔드포인트로 링크해야 탭하자마자 바로 사진이 보인다. */
+function driveDirectImageUrl(driveViewUrl: string): string {
+  const id = driveFileId_(driveViewUrl);
+  return id ? `https://drive.google.com/uc?export=view&id=${id}` : driveViewUrl;
+}
+
+/** 등록된 관리자 전원의 카카오톡 "나와의 채팅"으로 사진 여러 장(신분증 사본, 서명 등)을 한 번에 보낸다.
+ *  driveViewUrl 은 구글드라이브 공유 "보기" 링크 — 원본은 탭하면 바로 그 사진으로 이동한다.
+ *  access token 갱신을 이미지마다 따로 하지 않고 한 번만 해서 공유하므로(카카오 refresh token이
+ *  갱신 때마다 새로 발급되는 경우 연속 호출이 서로의 토큰을 무효화시키는 문제를 피한다), 사진 중
+ *  하나가 실패해도 access token 문제로 나머지까지 같이 실패하지 않는다. */
+export async function sendKakaoImages(items: { driveViewUrl: string; caption: string }[]): Promise<void> {
+  if (items.length === 0) return;
   await broadcastToKakaoAdmins(async (accessToken) => {
-    const res = await fetch("https://kapi.kakao.com/v2/api/talk/memo/default/send", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ template_object: JSON.stringify(templateObject) }),
-    });
-    if (!res.ok) throw new Error(await res.text().catch(() => ""));
+    const errors: string[] = [];
+    for (const { driveViewUrl, caption } of items) {
+      const templateObject = {
+        object_type: "feed",
+        content: {
+          title: caption,
+          description: "탭하면 원본 보기",
+          image_url: driveThumbnailUrl(driveViewUrl),
+          image_width: 800,
+          image_height: 800,
+          link: { web_url: driveDirectImageUrl(driveViewUrl), mobile_web_url: driveDirectImageUrl(driveViewUrl) },
+        },
+      };
+      const res = await fetch("https://kapi.kakao.com/v2/api/talk/memo/default/send", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ template_object: JSON.stringify(templateObject) }),
+      });
+      if (!res.ok) errors.push(`${caption}: ${await res.text().catch(() => "")}`);
+    }
+    if (errors.length > 0) throw new Error(errors.join(" / "));
   });
+}
+
+/** 등록된 관리자 전원의 카카오톡 "나와의 채팅"으로 사진 한 장을 보낸다. */
+export async function sendKakaoImage(driveViewUrl: string, caption: string): Promise<void> {
+  await sendKakaoImages([{ driveViewUrl, caption }]);
 }
 
 /** 관리자 알림의 단일 진입점 — 텔레그램(필수, 실패 시 예외)과 카카오(있으면 보너스, 실패해도 무시)를 함께 보낸다.
