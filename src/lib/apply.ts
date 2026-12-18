@@ -104,7 +104,7 @@ export async function sendSms(
   const accessKey = must("NCP_ACCESS_KEY");
   const secretKey = must("NCP_SECRET_KEY");
   const serviceId = must("NCP_SMS_SERVICE_ID");
-  const from = must("NCP_SMS_FROM");
+  const from = must("NCP_SMS_FROM").replace(/-/g, ""); // SENS는 발신번호에 하이픈이 있으면 400으로 거부한다
 
   const timestamp = Date.now().toString();
   const method = "POST";
