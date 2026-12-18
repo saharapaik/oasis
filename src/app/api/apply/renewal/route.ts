@@ -1,7 +1,7 @@
 import {
   recordRenewalChoice,
   sendEmail,
-  sendTelegramMessage,
+  notifyAdmins,
   signMoveoutToken,
   signRenewApproveToken,
   verifyRenewalToken,
@@ -368,7 +368,7 @@ export async function POST(req: Request) {
       );
       const approveUrl = `${SITE_URL}/api/apply/renew-approve?token=${encodeURIComponent(approveToken)}`;
 
-      await sendTelegramMessage(
+      await notifyAdmins(
         `<b>[재계약 요청] ${data.contractNo}</b>\n성명: ${data.tenantName}\n현재 종료일: ${data.endDate}\n플랜: ${plan.label}\n새 종료일(희망): ${proposedEndDate}\n💰 신고 입금액: ${totalPaid.toLocaleString("ko-KR")}원\n\n승인: ${approveUrl}`,
       );
 
@@ -395,7 +395,7 @@ export async function POST(req: Request) {
         <p>문의: 카카오톡 채널 또는 010-2356-8836</p>`,
     });
 
-    await sendTelegramMessage(
+    await notifyAdmins(
       `<b>[계약만료 확인] ${data.contractNo}</b>\n성명: ${data.tenantName}\n종료일: ${data.endDate}\n퇴실 증빙 제출 안내 이메일을 발송했습니다.`,
     );
 

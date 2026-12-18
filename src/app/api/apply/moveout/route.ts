@@ -1,6 +1,6 @@
 import {
   sendEmail,
-  sendTelegramMessage,
+  notifyAdmins,
   signDepositApproveToken,
   submitMoveoutProof,
   verifyMoveoutToken,
@@ -168,7 +168,7 @@ export async function POST(req: Request) {
     );
     const depositApproveUrl = `${SITE_URL}/api/apply/deposit-approve?token=${encodeURIComponent(depositApproveToken)}`;
 
-    await sendTelegramMessage(
+    await notifyAdmins(
       [
         `<b>[이전증빙 제출] ${data.contractNo}</b>`,
         `지연일수: ${result.delayDays ?? 0}일`,

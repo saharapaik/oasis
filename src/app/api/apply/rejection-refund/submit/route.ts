@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { sendTelegramMessage, submitRejectionRefund } from "@/lib/apply";
+import { notifyAdmins, submitRejectionRefund } from "@/lib/apply";
 
 export async function POST(req: Request) {
   try {
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: result.error || "신청에 실패했습니다." }, { status: 400 });
     }
 
-    await sendTelegramMessage(
+    await notifyAdmins(
       [
         `<b>[사업자등록 반려 환불 신청] ${body.contractNo.trim()}</b>`,
         `성명: ${result.tenantName}`,

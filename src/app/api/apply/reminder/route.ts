@@ -2,7 +2,7 @@ import {
   findEndingSoonContracts,
   markReminderSent,
   sendEmail,
-  sendTelegramMessage,
+  notifyAdmins,
   signRenewalToken,
 } from "@/lib/apply";
 import { SITE_URL } from "@/lib/site";
@@ -55,7 +55,7 @@ export async function GET(req: Request) {
 
       await markReminderSent(c.contractNo, c.which);
 
-      await sendTelegramMessage(
+      await notifyAdmins(
         `<b>[계약만료 ${c.which} 알림 발송]</b>\n계약번호: ${c.contractNo}\n성명: ${c.name}\n이메일: ${c.email}\n종료일: ${c.endDate}`,
       );
 

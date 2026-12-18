@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import {
   makeContractNo,
   postToSheet,
-  sendTelegramMessage,
+  notifyAdmins,
   sendTelegramPhoto,
   signApproveToken,
   useCoupon,
@@ -166,7 +166,7 @@ export async function POST(req: Request) {
     );
     const approveUrl = `https://oasis-study.vercel.app/api/apply/approve?token=${encodeURIComponent(approveToken)}`;
 
-    await sendTelegramMessage(summary + `\n\n승인: ${approveUrl}`);
+    await notifyAdmins(summary + `\n\n승인: ${approveUrl}`);
     await sendTelegramPhoto(body.idPhotoDataUrl!, `[${contractNo}] 신분증 사본 — ${body.tenantName}`);
     await sendTelegramPhoto(body.signatureDataUrl!, `[${contractNo}] 서명 — ${body.tenantName}`);
 

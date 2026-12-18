@@ -21,6 +21,7 @@
 
 const DRIVE_FOLDER_NAME = "OASIS 비대면신청 첨부파일";
 const COUPON_SHEET_NAME = "쿠폰";
+const KAKAO_TOKEN_SHEET_NAME = "카카오토큰";
 
 /** 신청대장(메인) 시트를 항상 같은 탭으로 가리킨다. "쿠폰" 탭을 추가한 뒤로는
  *  getActiveSheet() 를 쓰면(마지막으로 보던 탭이 "쿠폰"이면) 신청 데이터가
@@ -91,6 +92,53 @@ function useCoupon_(data) {
   set_("사용계약번호", data.contractNo || "");
   set_("사용일시", formatKstDateTime_(new Date()));
   return { ok: true, discount };
+}
+
+/** 관리자별 카카오 "나에게 보내기" refresh token 저장소 — 라벨(관리자 이름/식별자)로 1인당 1행.
+ *  access token 은 짧게 만료되므로 저장하지 않고, 보낼 때마다 이 refresh token 으로 새로 발급받는다. */
+function getKakaoTokenSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(KAKAO_TOKEN_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(KAKAO_TOKEN_SHEET_NAME);
+    sheet.appendRow(["관리자", "refreshToken", "등록일시"]);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function findKakaoTokenRow_(sheet, label) {
+  const values = sheet.getDataRange().getValues();
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][0] || "").trim() === String(label || "").trim()) return i + 1; // 1-based
+  }
+  return -1;
+}
+
+/** 로그인 콜백에서 처음 발급받거나, 발송 시 refresh token 이 교체됐을 때 갱신(upsert)한다. */
+function saveKakaoToken_(data) {
+  const sheet = getKakaoTokenSheet_();
+  const row = findKakaoTokenRow_(sheet, data.label);
+  if (row === -1) {
+    sheet.appendRow([data.label, data.refreshToken, formatKstDateTime_(new Date())]);
+  } else {
+    sheet.getRange(row, 2).setValue(data.refreshToken);
+    sheet.getRange(row, 3).setValue(formatKstDateTime_(new Date()));
+  }
+  return { ok: true };
+}
+
+/** 알림 발송 시 등록된 관리자 전원의 토큰을 한 번에 가져온다. */
+function listKakaoTokens_() {
+  const sheet = getKakaoTokenSheet_();
+  const values = sheet.getDataRange().getValues();
+  const tokens = [];
+  for (let i = 1; i < values.length; i++) {
+    const label = String(values[i][0] || "").trim();
+    const refreshToken = String(values[i][1] || "").trim();
+    if (label && refreshToken) tokens.push({ label, refreshToken });
+  }
+  return { ok: true, tokens };
 }
 
 const COLUMNS = [
@@ -886,6 +934,14 @@ function doPost(e) {
   }
   if (data.action === "useCoupon") {
     const result = useCoupon_(data);
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (data.action === "kakaoSaveToken") {
+    const result = saveKakaoToken_(data);
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (data.action === "kakaoGetTokens") {
+    const result = listKakaoTokens_();
     return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
   }
 

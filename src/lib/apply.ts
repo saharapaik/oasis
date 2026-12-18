@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { SITE_URL } from "@/lib/site";
 
 /**
  * 비대면 계약 신청(/apply) 공용 유틸.
@@ -126,38 +127,155 @@ export async function sendSms(to: string, content: string): Promise<void> {
   }
 }
 
-/** 텔레그램으로 텍스트 알림. 기존 Tailscale 알림봇 토큰을 재사용해도 되고, 새 봇이어도 된다. */
-export async function sendTelegramMessage(text: string): Promise<void> {
-  const token = must("TELEGRAM_BOT_TOKEN");
-  const chatId = must("TELEGRAM_CHAT_ID");
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML" }),
-  });
-  if (!res.ok) throw new Error(`텔레그램 메시지 전송 실패: ${await res.text().catch(() => "")}`);
+/** TELEGRAM_CHAT_ID 는 "123,456" 처럼 쉼표로 여러 id 를 넣을 수 있다 — 관리자를 더 추가하고 싶으면
+ *  코드 수정 없이 Vercel 환경변수에 id 만 추가하면 된다. */
+function telegramChatIds(): string[] {
+  return must("TELEGRAM_CHAT_ID")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
 }
 
-/** 텔레그램으로 사진(신분증 사본, 서명 등) 전송 — base64 dataURL을 그대로 받는다. */
+/** 텔레그램으로 텍스트 알림. 기존 Tailscale 알림봇 토큰을 재사용해도 되고, 새 봇이어도 된다.
+ *  TELEGRAM_CHAT_ID 에 등록된 모든 id 로 보낸다. */
+export async function sendTelegramMessage(text: string): Promise<void> {
+  const token = must("TELEGRAM_BOT_TOKEN");
+  const results = await Promise.allSettled(
+    telegramChatIds().map((chatId) =>
+      fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML" }),
+      }).then(async (res) => {
+        if (!res.ok) throw new Error(`chat_id=${chatId}: ${await res.text().catch(() => "")}`);
+      }),
+    ),
+  );
+  const failed = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (failed.length === results.length) {
+    throw new Error(`텔레그램 메시지 전송 실패: ${failed.map((f) => f.reason).join(" / ")}`);
+  }
+}
+
+/** 텔레그램으로 사진(신분증 사본, 서명 등) 전송 — base64 dataURL을 그대로 받는다.
+ *  TELEGRAM_CHAT_ID 에 등록된 모든 id 로 보낸다. */
 export async function sendTelegramPhoto(dataUrl: string, caption: string): Promise<void> {
   const token = must("TELEGRAM_BOT_TOKEN");
-  const chatId = must("TELEGRAM_CHAT_ID");
   const match = /^data:(image\/\w+);base64,(.+)$/.exec(dataUrl || "");
   if (!match) throw new Error("잘못된 이미지 데이터입니다.");
   const [, mime, b64] = match;
-  const buf = Buffer.from(b64, "base64");
   const ext = mime.split("/")[1] || "png";
 
-  const form = new FormData();
-  form.append("chat_id", chatId);
-  form.append("caption", caption);
-  form.append("photo", new Blob([buf], { type: mime }), `upload.${ext}`);
+  const results = await Promise.allSettled(
+    telegramChatIds().map((chatId) => {
+      const form = new FormData();
+      form.append("chat_id", chatId);
+      form.append("caption", caption);
+      form.append("photo", new Blob([Buffer.from(b64, "base64")], { type: mime }), `upload.${ext}`);
+      return fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: "POST", body: form }).then(
+        async (res) => {
+          if (!res.ok) throw new Error(`chat_id=${chatId}: ${await res.text().catch(() => "")}`);
+        },
+      );
+    }),
+  );
+  const failed = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (failed.length === results.length) {
+    throw new Error(`텔레그램 사진 전송 실패: ${failed.map((f) => f.reason).join(" / ")}`);
+  }
+}
 
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+/** 관리자가 "나에게 보내기" 동의 로그인을 마쳤을 때 그 refresh token 을 구글시트(카카오토큰 탭)에 저장한다.
+ *  같은 label 로 다시 로그인하면 덮어쓴다(토큰 재발급/재동의 시 자연스럽게 갱신됨). */
+export async function saveKakaoToken(label: string, refreshToken: string): Promise<void> {
+  const url = must("GAS_WEBHOOK_URL");
+  const res = await fetch(url, {
     method: "POST",
-    body: form,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "kakaoSaveToken", label, refreshToken }),
+    redirect: "follow",
   });
-  if (!res.ok) throw new Error(`텔레그램 사진 전송 실패: ${await res.text().catch(() => "")}`);
+  if (!res.ok) throw new Error(`카카오 토큰 저장 실패: ${await res.text().catch(() => "")}`);
+}
+
+async function kakaoTokens(): Promise<{ label: string; refreshToken: string }[]> {
+  const url = must("GAS_WEBHOOK_URL");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "kakaoGetTokens" }),
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`카카오 토큰 조회 실패: ${await res.text().catch(() => "")}`);
+  const json = (await res.json()) as { ok: boolean; tokens?: { label: string; refreshToken: string }[] };
+  return json.tokens || [];
+}
+
+/** refresh token 으로 access token 을 새로 발급받는다. 카카오는 만료가 임박하면 refresh token 도
+ *  함께 새로 내려주므로(응답에 refresh_token 이 있으면), 그 경우 호출부에서 시트에 다시 저장해야 한다. */
+async function refreshKakaoAccessToken(
+  refreshToken: string,
+): Promise<{ accessToken: string; newRefreshToken?: string }> {
+  const clientId = must("KAKAO_REST_API_KEY");
+  const res = await fetch("https://kauth.kakao.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "refresh_token", client_id: clientId, refresh_token: refreshToken }),
+  });
+  if (!res.ok) throw new Error(`카카오 토큰 갱신 실패: ${await res.text().catch(() => "")}`);
+  const json = (await res.json()) as { access_token: string; refresh_token?: string };
+  return { accessToken: json.access_token, newRefreshToken: json.refresh_token };
+}
+
+/** access token 하나로 "나와의 채팅"에 바로 보낸다 — 로그인 콜백에서 연결 확인용 메시지를 보낼 때도 쓴다. */
+export async function sendKakaoMemo(accessToken: string, text: string): Promise<void> {
+  const templateObject = {
+    object_type: "text",
+    text,
+    link: { web_url: SITE_URL, mobile_web_url: SITE_URL },
+  };
+  const res = await fetch("https://kapi.kakao.com/v2/api/talk/memo/default/send", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ template_object: JSON.stringify(templateObject) }),
+  });
+  if (!res.ok) throw new Error(await res.text().catch(() => ""));
+}
+
+/** 등록된(로그인 동의를 마친) 관리자 전원의 카카오톡 "나와의 채팅"으로 같은 메시지를 보낸다.
+ *  등록된 관리자가 없으면 조용히 아무 일도 하지 않는다 — 카카오 설정이 아직 안 끝났어도 기존 흐름에 영향 없게. */
+export async function sendKakaoMessage(text: string): Promise<void> {
+  const tokens = await kakaoTokens();
+  if (tokens.length === 0) return;
+  const results = await Promise.allSettled(
+    tokens.map(async ({ label, refreshToken }) => {
+      const { accessToken, newRefreshToken } = await refreshKakaoAccessToken(refreshToken);
+      if (newRefreshToken && newRefreshToken !== refreshToken) {
+        await saveKakaoToken(label, newRefreshToken).catch(() => {});
+      }
+      try {
+        await sendKakaoMemo(accessToken, text);
+      } catch (err) {
+        throw new Error(`label=${label}: ${err}`);
+      }
+    }),
+  );
+  const failed = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (failed.length > 0) {
+    console.error(`카카오 알림 일부 실패: ${failed.map((f) => f.reason).join(" / ")}`);
+  }
+}
+
+/** 관리자 알림의 단일 진입점 — 텔레그램(필수, 실패 시 예외)과 카카오(있으면 보너스, 실패해도 무시)를 함께 보낸다.
+ *  기존 호출부들이 sendTelegramMessage 에 의존하던 실패 시 동작(상위에서 500 처리)을 그대로 유지하면서
+ *  카카오를 추가하기 위해 분리했다 — 카카오 설정이 아직 안 끝난 관리자가 있어도 핵심 흐름은 깨지지 않는다. */
+export async function notifyAdmins(text: string): Promise<void> {
+  await sendTelegramMessage(text);
+  try {
+    await sendKakaoMessage(text);
+  } catch (err) {
+    console.error("카카오 알림 전송 실패(무시하고 계속 진행):", err);
+  }
 }
 
 /**
@@ -237,21 +355,34 @@ export async function updateSheetStatus(
   if (!res.ok) throw new Error(`구글시트 상태 갱신 실패: ${await res.text().catch(() => "")}`);
 }
 
-/** Resend 로 이메일(첨부파일 포함) 발송. */
+/** ADMIN_EMAIL 환경변수(쉼표로 여러 명 가능, 비워도 됨)에 적힌 주소를 모든 발송 메일의 bcc 로 자동으로 끼워 넣는다.
+ *  "계약서가 실제로 고객에게 발송됐는지 확인이 안 된다" 문제를 풀기 위한 것 — 관리자도 받은편지함에서 같은 메일을 바로 확인할 수 있다. */
+function adminBcc(): string[] {
+  return (process.env.ADMIN_EMAIL || "")
+    .split(",")
+    .map((e) => e.trim())
+    .filter(Boolean);
+}
+
+/** Resend 로 이메일(첨부파일 포함) 발송. ADMIN_EMAIL 이 설정되어 있으면 항상 bcc 로 함께 받는다. */
 export async function sendEmail(params: {
   to: string;
   subject: string;
   html: string;
   attachments?: { filename: string; content: Buffer }[];
+  bcc?: string | string[];
 }): Promise<void> {
   const apiKey = must("RESEND_API_KEY");
   const from = must("EMAIL_FROM");
+  const extraBcc = params.bcc ? (Array.isArray(params.bcc) ? params.bcc : [params.bcc]) : [];
+  const bcc = Array.from(new Set([...adminBcc(), ...extraBcc]));
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from,
       to: [params.to],
+      ...(bcc.length > 0 ? { bcc } : {}),
       subject: params.subject,
       html: params.html,
       attachments: (params.attachments || []).map((a) => ({

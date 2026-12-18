@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { sendTelegramMessage, signTaxInvoiceApproveToken } from "@/lib/apply";
+import { notifyAdmins, signTaxInvoiceApproveToken } from "@/lib/apply";
 import { SITE_URL } from "@/lib/site";
 
 type Payload = {
@@ -62,7 +62,7 @@ export async function POST(req: Request) {
     );
     const approveUrl = `${SITE_URL}/api/tax-invoice/approve?token=${encodeURIComponent(approveToken)}`;
 
-    await sendTelegramMessage(
+    await notifyAdmins(
       [
         `<b>[세금계산서 신청] ${body.contractNo}</b>`,
         `상호: ${body.companyName}`,

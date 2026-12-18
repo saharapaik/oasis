@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import {
   findContractForMoveout,
   sendEmail,
-  sendTelegramMessage,
+  notifyAdmins,
   signMoveoutToken,
 } from "@/lib/apply";
 import { SITE_URL } from "@/lib/site";
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
         <p>문의: 카카오톡 채널 또는 010-2356-8836</p>`,
     });
 
-    await sendTelegramMessage(
+    await notifyAdmins(
       `<b>[홈페이지 퇴실/계약종료 신청]</b>\n계약번호: ${contractNo.trim()}\n성명: ${found.tenantName}\n종료일: ${found.endDate}\n퇴실 증빙 제출 안내 이메일을 발송했습니다.`,
     );
 
