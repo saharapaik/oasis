@@ -220,6 +220,8 @@ const COLUMNS = [
   { key: "rejectionNoticeUrl", label: "반려통지서" },
   { key: "rejectionReasonNote", label: "반려사유메모" },
   { key: "rejectionRefundedAt", label: "반려환불일" }, // 메뉴 "반려환불 처리" 가 채움
+  { key: "revisionReason", label: "보완요청사유" }, // requestRevision_ 이 채움 — 승인 전 서류 미비 시
+  { key: "revisionRequestedAt", label: "보완요청일시" },
   { key: "cancellationNoticeUrl", label: "계약취소통지서" }, // 계약 종료/환불 처리 시 자동 생성 — 임차인 발송용
   { key: "withdrawalNoticeUrl", label: "세무서철회통지서" }, // 계약 종료/환불 처리 시 자동 생성 — 세무서 제출용(직원이 직접 발송)
 ];
@@ -348,6 +350,23 @@ function getContractStatus_(data) {
   if (row === -1) return { ok: false, error: "계약번호를 찾을 수 없습니다: " + data.contractNo };
   const statusCol = header.indexOf("상태");
   return { ok: true, status: String(sheet.getRange(row, statusCol + 1).getValue() || "") };
+}
+
+/** 승인 전 서류(신분증·서명 등)가 미비할 때 반려 대신 쓴다 — 상태를 "서류보완요청"으로 바꾸고
+ *  사유를 기록한다. 실제 안내 메일은 Next.js 쪽(requestRevision)에서 보낸다. */
+function requestRevision_(sheet, data) {
+  const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const row = findRowByContractNo_(sheet, data.contractNo);
+  if (row === -1) return { ok: false, error: "계약번호를 찾을 수 없습니다: " + data.contractNo };
+  const get_ = (label) => sheet.getRange(row, header.indexOf(label) + 1).getValue();
+  const set_ = (label, value) => {
+    const col = header.indexOf(label);
+    if (col >= 0) sheet.getRange(row, col + 1).setValue(value);
+  };
+  set_("상태", "서류보완요청(재제출 필요)");
+  set_("보완요청사유", data.reason || "");
+  set_("보완요청일시", formatKstDateTime_(new Date()));
+  return { ok: true, tenantName: get_("성명"), tenantEmail: get_("이메일") };
 }
 
 function updateStatus_(sheet, data) {
@@ -936,6 +955,10 @@ function doPost(e) {
   const data = JSON.parse(e.postData.contents);
   ensureHeader_(sheet);
 
+  if (data.action === "requestRevision") {
+    const result = requestRevision_(sheet, data);
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
   if (data.action === "getContractStatus") {
     const result = getContractStatus_(data);
     return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);

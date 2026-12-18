@@ -398,6 +398,25 @@ export async function getContractStatus(contractNo: string): Promise<string | nu
   return json.ok ? json.status ?? "" : null;
 }
 
+/** 승인 전 서류가 미비할 때 반려 대신 "보완요청" 상태로 바꾸고 사유를 기록한다.
+ *  실제 안내 메일 발송은 호출부(approve route)에서 반환된 tenantEmail/tenantName 으로 한다. */
+export async function requestRevision(
+  contractNo: string,
+  reason: string,
+): Promise<{ tenantName: string; tenantEmail: string }> {
+  const url = must("GAS_WEBHOOK_URL");
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "requestRevision", contractNo, reason }),
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`보완요청 처리 실패: ${await res.text().catch(() => "")}`);
+  const json = (await res.json()) as { ok: boolean; error?: string; tenantName?: string; tenantEmail?: string };
+  if (!json.ok) throw new Error(json.error || "보완요청 처리 실패");
+  return { tenantName: json.tenantName || "", tenantEmail: json.tenantEmail || "" };
+}
+
 /** 구글시트에서 계약번호로 행을 찾아 상태/배정호실/입금확인 등을 갱신한다. */
 export async function updateSheetStatus(
   contractNo: string,

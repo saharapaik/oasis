@@ -83,6 +83,13 @@ function confirmPageHtml(token: string, data: ReturnType<typeof verifyApproveTok
     #errorBox h2 { color: #C0564E; margin-bottom: 8px; }
     #errorBox pre { white-space: pre-wrap; text-align: left; background: #F5F1E8; padding: 10px; border-radius: 6px; font-size: 12px; color: #6B6155; }
     #errorBox button { background: #C0564E; }
+
+    .revision-link { text-align: center; margin-top: 14px; }
+    .revision-link a { color: #B08A3C; font-size: 13px; }
+    #revisionBox { display: none; }
+    #revisionBox textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; font-family: inherit; }
+    #revisionBox button { background: #B08A3C; }
+    #revisionDoneBox { display: none; text-align: center; padding: 36px 10px; }
   </style></head><body>
 
   <div id="formBox">
@@ -111,6 +118,29 @@ function confirmPageHtml(token: string, data: ReturnType<typeof verifyApproveTok
       </label>
       <button type="submit" id="nextBtn">다음 — 최종 확인</button>
     </form>
+    <div class="revision-link"><a href="#" id="toRevisionLink">서류에 문제가 있나요? 보완요청 보내기</a></div>
+  </div>
+
+  <div id="revisionBox">
+    <h2>서류 보완 요청 — ${data.contractNo}</h2>
+    <p style="color:#6B6155;font-size:14px;">해당하는 항목을 선택하세요 (복수 선택 가능). 체크한 내용 그대로 고객 메일에 들어갑니다.</p>
+    <label class="check-line"><input type="checkbox" class="revItem" value="신분증 사본이 흐릿하거나 식별이 어렵습니다. 더 선명하게 다시 촬영해 제출해주세요."><span>신분증 사본 불량(흐림/식별불가)</span></label>
+    <label class="check-line"><input type="checkbox" class="revItem" value="서명이 비어있거나 확인이 어렵습니다. 다시 서명해 제출해주세요."><span>서명 누락/불량</span></label>
+    <label class="check-line"><input type="checkbox" class="revItem" value="신고하신 입금액과 실제 입금액이 일치하지 않습니다. 확인 후 다시 제출해주세요."><span>입금액 불일치</span></label>
+    <label class="check-line"><input type="checkbox" class="revItem" value="환급계좌 정보(은행/계좌번호/예금주)를 다시 확인해주세요."><span>환급계좌 정보 확인 필요</span></label>
+    <label class="check-line"><input type="checkbox" class="revItem" value="사업자등록번호(또는 외국인등록번호) 정보를 다시 확인해주세요."><span>사업자등록번호 확인 필요</span></label>
+    <label style="display:block;margin-top:16px;">기타 사유(선택)</label>
+    <textarea id="revisionExtra" rows="3" placeholder="위 항목에 없는 내용이 있으면 적어주세요"></textarea>
+    <button id="revisionBackBtn" class="ghost">← 뒤로</button>
+    <button id="revisionSendBtn">📨 보완요청 메일 발송</button>
+  </div>
+
+  <div id="revisionDoneBox">
+    <div class="check" style="width:84px;height:84px;margin:0 auto 20px;border-radius:50%;background:#B08A3C;display:flex;align-items:center;justify-content:center;">
+      <svg viewBox="0 0 24 24" fill="none" width="46" height="46"><path d="M5 13l4 4L19 7" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <h1>보완요청 메일 발송 완료</h1>
+    <p><span id="revisionDoneEmail" style="font-weight:700;color:#3C332A;"></span> 로<br>보완요청 안내를 발송했습니다.</p>
   </div>
 
   <div id="confirmBox">
@@ -242,6 +272,56 @@ function confirmPageHtml(token: string, data: ReturnType<typeof verifyApproveTok
       confirmBox.style.display = 'block';
       document.getElementById('finalBtn').disabled = false;
       document.getElementById('backBtn').disabled = false;
+    });
+
+    const revisionBox = document.getElementById('revisionBox');
+    const revisionDoneBox = document.getElementById('revisionDoneBox');
+
+    document.getElementById('toRevisionLink').addEventListener('click', (e) => {
+      e.preventDefault();
+      formBox.style.display = 'none';
+      revisionBox.style.display = 'block';
+    });
+
+    document.getElementById('revisionBackBtn').addEventListener('click', () => {
+      revisionBox.style.display = 'none';
+      formBox.style.display = 'block';
+    });
+
+    document.getElementById('revisionSendBtn').addEventListener('click', async () => {
+      const checked = Array.from(document.querySelectorAll('.revItem:checked')).map((el) => el.value);
+      const extra = document.getElementById('revisionExtra').value.trim();
+      const parts = checked.slice();
+      if (extra) parts.push(extra);
+      if (parts.length === 0) {
+        alert('보완이 필요한 항목을 하나 이상 선택하거나 입력해주세요.');
+        return;
+      }
+      const reason = parts.join('\\n');
+      const btn = document.getElementById('revisionSendBtn');
+      btn.disabled = true;
+      btn.textContent = '발송 중...';
+      try {
+        const res = await fetch('/api/apply/request-revision', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, reason }),
+        });
+        const json = await res.json();
+        if (res.ok && json.ok) {
+          revisionBox.style.display = 'none';
+          document.getElementById('revisionDoneEmail').textContent = json.email;
+          revisionDoneBox.style.display = 'block';
+        } else {
+          alert(json.error || ('오류 (status ' + res.status + ')'));
+          btn.disabled = false;
+          btn.textContent = '📨 보완요청 메일 발송';
+        }
+      } catch (err) {
+        alert(String(err));
+        btn.disabled = false;
+        btn.textContent = '📨 보완요청 메일 발송';
+      }
     });
   </script>
   </body></html>`;
