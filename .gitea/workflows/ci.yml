@@ -1,0 +1,29 @@
+name: Oasis check
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pc1:
+    runs-on: pc1
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Show working copy state
+        run: |
+          Set-Location 'E:/MyApp/Oasis'
+          git rev-parse --abbrev-ref HEAD
+          git log -1 --oneline
+          git status --porcelain
+
+      - name: Install dependencies
+        run: |
+          Set-Location 'E:/MyApp/Oasis'
+          npm ci
+
+      - name: Lint and build
+        run: |
+          Set-Location 'E:/MyApp/Oasis'
+          npm run lint
+          npm run build
