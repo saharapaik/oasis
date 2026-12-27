@@ -192,8 +192,8 @@ export const OFFICE_PLANS = [
     price: "25,000",
     priceValue: 25000,
     unit: "원/월",
-    contract: "3개월 계약 기준 · 부가세 별도",
-    priceNote: "2개월 32,000원 / 1개월 39,000원",
+    contract: "3개월 이상 계약 시 · 부가세 별도",
+    priceNote: "4·5개월도 동일 25,000원 / 2개월 32,000원 / 1개월 39,000원",
     features: [
       "사업자등록 가능한 사업장 주소",
       "임대차계약서 당일 발급 · 비대면 계약",
