@@ -243,6 +243,8 @@ function $(id){ return document.getElementById(id); }
 
 // 요금은 src/lib/site.ts OFFICE_PLANS 과 같은 값으로 맞춰둔 것 — 요금 바뀌면 여기도 같이 고칠 것.
 const PLAN_OPTIONS = [
+  { label: '단기형 · 5개월 계약 (월 25,000원)', months: 5, rent: 25000 },
+  { label: '단기형 · 4개월 계약 (월 25,000원)', months: 4, rent: 25000 },
   { label: '단기형 · 3개월 계약 (월 25,000원)', months: 3, rent: 25000 },
   { label: '단기형 · 2개월 계약 (월 32,000원)', months: 2, rent: 32000 },
   { label: '단기형 · 1개월 계약 (월 39,000원)', months: 1, rent: 39000 },
