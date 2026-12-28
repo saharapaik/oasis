@@ -278,8 +278,14 @@ export async function shortenUrl(url: string): Promise<string> {
 /** 카카오 "나에게 보내기" text 타입은 최대 200자라서, 텔레그램용으로 쓴 긴 HTML 요약(승인 링크 포함)을
  *  그대로 보내면 잘리거나 거부당한다. 본문의 긴 URL들은 각각 짧은 링크로 바꿔 원래 자리에 그대로 남기고
  *  (카톡이 자동으로 파랗게 링크화한다), 나머지 텍스트는 HTML 태그를 지우고 길이를 맞춘다.
- *  URL이 2개 이상(사업자등록증 링크 + 발급완료 처리 링크 등)일 때 첫 번째만 남기고 나머지를 통째로
- *  지워버리던 버그가 있었음(2026-12-28) — 승인 링크가 사라지고 그 자리에 엉뚱한 링크가 들어갔었다. */
+ *
+ *  2026-12-28 버그 2건 (URL 2개짜리 메시지 — 사업자등록증 링크 + 발급완료 처리 링크 — 로 실측):
+ *  1) URL이 2개 이상이면 첫 번째만 남기고 나머지를 통째로 지워버림 — 승인 링크가 사라지고
+ *     그 자리에 엉뚱한 링크가 들어갔었다.
+ *  2) 1)을 고치고 글자 수로만 길이를 잘랐더니, 자르는 지점이 두 번째 URL 한가운데를 관통해서
+ *     링크가 깨졌다. 그래서 "줄" 단위로만 자른다: URL이 있는 줄은 항상 통째로 보존하고,
+ *     모자라면 URL이 없는 줄(상호·대표자 등 설명 줄)부터 뒤에서 하나씩 지운다 — 글자를 반으로
+ *     자르거나 URL끼리 공백 없이 들러붙는 일이 없다. */
 async function shapeForKakao(text: string): Promise<{ text: string; link: string }> {
   const urls = Array.from(new Set(text.match(/https?:\/\/\S+/g) ?? []));
   const shortUrls = await Promise.all(urls.map((u) => shortenUrl(u).catch(() => u)));
@@ -287,13 +293,24 @@ async function shapeForKakao(text: string): Promise<{ text: string; link: string
   urls.forEach((longUrl, i) => {
     withShortUrls = withShortUrls.split(longUrl).join(shortUrls[i]);
   });
-  const plain = withShortUrls
+  const cleaned = withShortUrls
     .replace(/<\/?[^>]+>/g, "")
     .replace(/\n{2,}/g, "\n")
     .trim();
-  const MAX = 190; // 짧은 URL(약 40자)이 본문 안에 그대로 남으므로 여유를 넉넉히 둔다
-  const shortened = plain.length > MAX ? plain.slice(0, MAX - 1) + "…" : plain;
-  return { text: shortened, link: shortUrls[shortUrls.length - 1] ?? SITE_URL };
+
+  const MAX = 195;
+  const link = shortUrls[shortUrls.length - 1] ?? SITE_URL;
+  if (cleaned.length <= MAX) return { text: cleaned, link };
+
+  const lines = cleaned.split("\n");
+  const hasUrl = (line: string) => /https?:\/\//.test(line);
+  const kept = [...lines];
+  while (kept.join("\n").length > MAX) {
+    const dropAt = kept.map(hasUrl).lastIndexOf(false);
+    if (dropAt === -1) break; // URL 있는 줄만 남았으면 더 줄이지 않고 그대로 보낸다
+    kept.splice(dropAt, 1);
+  }
+  return { text: kept.join("\n"), link };
 }
 
 /** 등록된(로그인 동의를 마친) 관리자 전원에게 각자의 토큰을 갱신해가며 같은 동작을 수행한다.
